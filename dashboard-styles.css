@@ -3948,3 +3948,9 @@ button.carga-chip.carga-chip-activo b { color: #0f172a !important; }
 #tab-inventario .inv-valor-card .inv-valor-total { flex: 1 1 auto !important; justify-content: center; }
 #tab-inventario .inv-valor-detalle { flex: 3 1 auto !important; }
 #tab-inventario .inv-valor-detalle > span { flex: 1 1 auto !important; }
+/* Nunca encimar: las tarjetas no se encogen por debajo de su contenido; si no cabe, la columna hace scroll */
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi { flex: 1 0 auto !important; min-height: min-content; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-kpi-list,
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail > .rf-rail-card { min-height: min-content !important; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail { overflow-y: auto; }
+#tab-inventario .inv-valor-detalle > span, #tab-inventario .inv-valor-detalle { min-height: min-content !important; flex-shrink: 0 !important; }

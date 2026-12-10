@@ -1521,8 +1521,10 @@
 .fin-kpi.fin-morado { background: #f5f3ff; border-color: #ddd6fe; }
 .fin-kpi.fin-morado .fin-kpi-top > span, .fin-kpi.fin-morado strong { color: #6d28d9; }
 .fin-kpi.fin-morado .fin-kpi-top > span i { background: #ede9fe; color: #6d28d9; }
-</style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261209214754">
+/* Nunca encimar: las tarjetas no se encogen por debajo de su contenido; si no cabe, la columna hace scroll */
+.fin-kpi { flex: 1 0 auto !important; min-height: min-content; }
+.fin-kpi-list, :is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja) .rf-rail > .rf-rail-card { min-height: min-content !important; }</style>
+<link rel="stylesheet" href="rf-topbar.css?v=20261209221516">
 </head>
 <body>
 
@@ -2389,9 +2391,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="script.js?v=20261209214754"></script>
-    <script src="reportes.js?v=20261209214754"></script>
-    <script src="recepcion.js?v=20261209214754"></script>
+    <script src="script.js?v=20261209221516"></script>
+    <script src="reportes.js?v=20261209221516"></script>
+    <script src="recepcion.js?v=20261209221516"></script>
     <script>
         function cambiarPestanaRecepcion(idPestana) {
             document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
