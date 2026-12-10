@@ -522,3 +522,10 @@ body {
         gap: 8px;
     }
 }
+
+/* Pantallas bajas (laptops chicas o zoom): el acceso cabe sin scroll */
+@media (min-width: 861px) and (max-height: 680px) {
+    body { padding: 10px 24px; }
+    .login-container { min-height: 0; }
+    .brand-panel { padding: 24px 30px; }
+}

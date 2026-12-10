@@ -116,14 +116,23 @@ function rfFilasQueCaben(idControles, base) {
     const alturas = filas.map(fila => fila.offsetHeight).sort((a, b) => a - b);
     // Se usa la fila más alta para que la tabla nunca necesite barra de desplazamiento
     const altoFila = alturas.length ? alturas[alturas.length - 1] : 44;
+    // Cuenta las filas ya dibujadas que caben completas; si sobra espacio, estima cuántas más entran
+    let caben = Math.floor((alto - encabezado - 2) / altoFila);
+    if (filas.length) {
+        envoltura.scrollTop = 0;
+        const limite = envoltura.getBoundingClientRect().top + alto - 2;
+        const completas = filas.filter(fila => fila.getBoundingClientRect().bottom <= limite).length;
+        if (completas < filas.length) caben = completas;
+        else caben = completas + Math.floor((limite - filas[filas.length - 1].getBoundingClientRect().bottom) / altoFila);
+    }
     // Máximo 8 filas por página: tablas cortas y fáciles de leer
-    return Math.max(3, Math.min(8, Math.floor((alto - encabezado - 2) / altoFila)));
+    return Math.max(3, Math.min(8, caben));
 }
 
 let rfAjusteProgramado = 0;
 window.repairflowRevisarAjusteTablas = function () {
-    cancelAnimationFrame(rfAjusteProgramado);
-    rfAjusteProgramado = requestAnimationFrame(() => {
+    clearTimeout(rfAjusteProgramado);
+    rfAjusteProgramado = setTimeout(() => {
         Object.keys(window.REPAIRFLOW_PAG_REG).forEach(clave => {
             const reg = window.REPAIRFLOW_PAG_REG[clave];
             const filas = rfFilasQueCaben(reg.idControles, reg.base);
@@ -132,7 +141,7 @@ window.repairflowRevisarAjusteTablas = function () {
             reg.reintentos = (reg.reintentos || 0) + 1;
             reg.alCambiar();
         });
-    });
+    }, 30);
 };
 
 let rfTemporizadorResize = 0;

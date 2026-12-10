@@ -2598,12 +2598,41 @@ async function guardarEstadoOrdenAdmin(folio, estado) {
 }
 
 async function eliminarOrdenAdmin(folio) {
-    if (!confirm(`¿Eliminar definitivamente la orden #${folio}? Esta acción no se puede deshacer.`)) return;
-    const { error } = await supabaseClient.from('ordenes').delete().eq('folio', folio);
-    if (error) {
-        alert('No se pudo eliminar la orden: ' + error.message);
+    const { data: orden } = await supabaseClient.from('ordenes').select('*').eq('folio', folio).maybeSingle();
+    const { count: movimientos } = await supabaseClient.from('historial_orden').select('*', { count: 'exact', head: true }).eq('folio', folio);
+    const datos = [];
+    if (orden) {
+        const estado = String(orden.estatus || '');
+        const cancelada = /cancel/i.test(estado);
+        const cobrado = Number(orden.anticipo) || 0;
+        if (!cancelada && !esOrdenFinalizada(orden)) datos.push(`Sigue activa: estado "${estado || 'Sin estado'}"`);
+        if (cobrado > 0) datos.push(`Tiene $${cobrado.toLocaleString('es-MX', { minimumFractionDigits: 2 })} cobrados (anticipos / abonos)`);
+        if (orden.fecha_cita && orden.hora_cita && !cancelada) datos.push(`Cita agendada el ${orden.fecha_cita} a las ${String(orden.hora_cita).slice(0, 5)}`);
+        if ((movimientos || 0) > 1) datos.push(`${movimientos} movimientos en su historial`);
+    }
+    const respuesta = await window.rfConfirmarEliminar({
+        tipo: 'orden',
+        nombre: `#${folio}${orden?.cliente_nombre ? ' · ' + orden.cliente_nombre : ''}`,
+        datos,
+        consecuencia: 'se borran la orden, su historial y sus cobros de los reportes y finanzas. El cliente ya no podrá consultarla con su folio.',
+        alternativa: orden && !/cancel/i.test(orden.estatus || '') ? 'Mejor cancelarla' : ''
+    });
+    if (respuesta === 'alternativa') {
+        const usuario = localStorage.getItem('userName') || 'Administrador';
+        const { error: errCancel } = await supabaseClient.from('ordenes').update({ estatus: 'Cancelado' }).eq('folio', folio);
+        if (errCancel) { alert('No se pudo cancelar la orden: ' + errCancel.message); return; }
+        await registrarEventoHistorial(folio, usuario, 'Orden cancelada', 'Cancelación realizada desde Administración.');
+        await actualizarPanelTrasCambioOrden();
         return;
     }
+    if (respuesta !== 'eliminar') return;
+
+    const { data: borradas, error } = await supabaseClient.from('ordenes').delete().eq('folio', folio).select('folio');
+    if (error || !borradas || !borradas.length) {
+        alert('La base de datos no permitió eliminar la orden' + (error ? ': ' + error.message : '.') + '\nSi solo quieres sacarla de los pendientes, usa "Cancelar".');
+        return;
+    }
+    await supabaseClient.from('historial_orden').delete().eq('folio', folio);
     await actualizarPanelTrasCambioOrden();
 }
 

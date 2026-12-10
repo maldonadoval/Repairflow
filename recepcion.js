@@ -410,28 +410,58 @@ function renderizarSelectorAgendaRecepcion() {
     }
     if (!tecnico) {
         // Paso 1: resumen de ocupación de todos los ingenieros para elegir con información
-        const filas = resumenOcupacionTecnicos(fecha);
+        const A = window.RFAgenda;
+        const fBuscar = normalizarTexto(document.getElementById('selFiltroBuscar')?.value || '');
+        const fRol = document.getElementById('selFiltroRol')?.value || '';
+        const fTurno = document.getElementById('selFiltroTurno')?.value || '';
+        const fDur = Number(document.getElementById('selFiltroDur')?.value || 0);
+        const fOrden = document.getElementById('selFiltroOrden')?.value || 'libre';
+        const [vIni, vFin] = fTurno === 'manana' ? [9 * 60, 13 * 60] : (fTurno === 'tarde' ? [13 * 60, 19 * 60] : [AGENDA_INICIO_MIN, AGENDA_FIN_MIN]);
+        const durMin = Math.max(fDur, A.DUR_MIN || 10);
+        const filtrando = Boolean(fTurno || fDur);
+        const todasFilas = resumenOcupacionTecnicos(fecha).map(f => {
+            // Huecos recortados al turno elegido y que alcancen la duración pedida
+            const huecos = huecosLibresRecep(f.tec.nombre, fecha)
+                .map(h => ({ ini: Math.max(h.ini, vIni), fin: Math.min(h.fin, vFin) }))
+                .filter(h => h.fin - h.ini >= durMin);
+            const libreMin = huecos.reduce((s, h) => s + (h.fin - h.ini), 0);
+            return { ...f, huecos, libreMin, primero: huecos[0] || null };
+        });
+        let filas = todasFilas.filter(f => {
+            if (fBuscar && !normalizarTexto(f.tec.nombre).includes(fBuscar)) return false;
+            const esIng = normalizarTexto(f.tec.rol).includes('ingeniero');
+            if (fRol === 'ingeniero' && !esIng) return false;
+            if (fRol === 'tecnico' && esIng) return false;
+            if (filtrando && !f.primero) return false;
+            return true;
+        });
+        const nombreCmp = (a, b) => a.tec.nombre.localeCompare(b.tec.nombre, 'es');
+        if (fOrden === 'nombre') filas.sort(nombreCmp);
+        else if (fOrden === 'pronto') filas.sort((a, b) => (a.primero ? a.primero.ini : 1e9) - (b.primero ? b.primero.ini : 1e9) || b.libreMin - a.libreMin || nombreCmp(a, b));
+        else filas.sort((a, b) => (b.primero ? 1 : 0) - (a.primero ? 1 : 0) || b.libreMin - a.libreMin || nombreCmp(a, b));
+        const disponibles = filas.filter(f => f.primero).length;
+
         const porPagina = 6;
         const paginas = Math.max(1, Math.ceil(filas.length / porPagina));
         paginaSelectorAgendaRecep = Math.min(Math.max(0, paginaSelectorAgendaRecep), paginas - 1);
-        const ahora = new Date();
-        const minAhora = fecha === formatearFechaLocalISORecep(ahora) ? ahora.getHours() * 60 + ahora.getMinutes() : 0;
         const filasHTML = filas.slice(paginaSelectorAgendaRecep * porPagina, paginaSelectorAgendaRecep * porPagina + porPagina).map(f => {
-            const primerHueco = huecosLibresRecep(f.tec.nombre, fecha)[0];
-            const libre = primerHueco ? window.RFAgenda.aHora(primerHueco.ini) : '';
             const prefijo = normalizarTexto(f.tec.rol).includes('ingeniero') ? 'Ing.' : 'Téc.';
             const pct = Math.round(f.ocupacion * 100);
             const nivel = f.ocupacion >= 0.9 ? 'lleno' : (f.ocupacion >= 0.5 ? 'medio' : 'libre');
-            return `<button type="button" class="selector-tec-fila" data-elegir-tecnico="${escaparHTML(f.tec.nombre)}" ${libre ? '' : 'disabled'}>
-                <span class="selector-tec-nombre">${prefijo} ${escaparHTML(f.tec.nombre)}<small>${f.n} cita(s) este día</small></span>
+            const p = f.primero;
+            return `<button type="button" class="selector-tec-fila" data-elegir-tecnico="${escaparHTML(f.tec.nombre)}"${p ? ` data-sugerir-ini="${A.aHora(p.ini)}"` : ''} ${p ? '' : 'disabled'}>
+                <span class="selector-tec-nombre">${prefijo} ${escaparHTML(f.tec.nombre)}<small>${f.n} cita(s) este día · ${p ? A.duracionTexto(f.libreMin) + ' libres' : 'sin espacio'}</small></span>
                 <span class="selector-tec-ocup selector-${nivel}"><span class="agenda-resumen-barra"><span style="width:${pct}%"></span></span><small>${pct}% ocupado</small></span>
-                <span class="selector-tec-libre">${libre ? `Libre desde <b class="mono-text">${libre}</b>` : '<em>Sin espacio</em>'}</span>
+                <span class="selector-tec-libre">${p ? `Libre <b class="mono-text">${A.aHora(p.ini)}–${A.aHora(p.fin)}</b>` : '<em>Sin espacio</em>'}</span>
                 <i class="fa-solid fa-chevron-right"></i>
             </button>`;
         }).join('');
+        const vacio = filtrando || fBuscar || fRol
+            ? '<div class="agenda-empty-preview">Nadie cumple esos filtros este día. Prueba otro turno, menos tiempo u otro día.</div>'
+            : '<div class="agenda-empty-preview">No hay ingenieros registrados.</div>';
         contenedor.innerHTML = `<div class="selector-tec-lista">
-            <p class="selector-tec-ayuda">Ocupación del día por ingeniero (los más libres primero). Elige uno para ver sus horarios.</p>
-            ${filasHTML || '<div class="agenda-empty-preview">No hay ingenieros registrados.</div>'}
+            <p class="selector-tec-ayuda"><b>${disponibles}</b> de ${todasFilas.length} con espacio${fTurno ? (fTurno === 'manana' ? ' en la mañana' : ' en la tarde') : ''}${fDur ? ' para ' + A.duracionTexto(fDur) : ''}. Al elegir uno se propone su primer horario libre.</p>
+            ${filasHTML ? filasHTML : vacio}
             ${paginas > 1 ? `<div class="preview-pagination"><button type="button" class="pagination-step" data-selector-pag="-1" ${paginaSelectorAgendaRecep === 0 ? 'disabled' : ''}>Anterior</button><span>Página ${paginaSelectorAgendaRecep + 1} de ${paginas}</span><button type="button" class="pagination-step" data-selector-pag="1" ${paginaSelectorAgendaRecep >= paginas - 1 ? 'disabled' : ''}>Siguiente</button></div>` : ''}
         </div>`;
         if (textoSeleccion) textoSeleccion.textContent = 'Primero elige un ingeniero.';
@@ -622,6 +652,12 @@ function conectarEventos() {
     document.getElementById('calendarioFechaFiltro')?.addEventListener('change', (e) => {
         renderizarAgendaTecnicos(e.target.value);
     });
+    ['agFiltroBuscar', 'agFiltroRol', 'agFiltroEstado', 'agFiltroTurno', 'agFiltroOrden'].forEach(id => {
+        document.getElementById(id)?.addEventListener(id === 'agFiltroBuscar' ? 'input' : 'change', () => {
+            if (agendaPaginas.resumen !== undefined) agendaPaginas.resumen = 0;
+            renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
+        });
+    });
     document.getElementById('agendaTecnicoFiltro')?.addEventListener('change', () => {
         renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
     });
@@ -658,7 +694,12 @@ function conectarEventos() {
         const elegir = evento.target.closest('[data-elegir-tecnico]');
         if (elegir && !elegir.disabled) {
             if (select) select.value = elegir.dataset.elegirTecnico;
-            horaInicioAgendaRecepSeleccionada = '';
+            // Propone el primer horario libre que cumple los filtros (turno / duración)
+            horaInicioAgendaRecepSeleccionada = elegir.dataset.sugerirIni || '';
+            const inputFinSug = document.getElementById('agendaRecepcionHoraFin');
+            if (inputFinSug) inputFinSug.value = '';
+            const durPedida = Number(document.getElementById('selFiltroDur')?.value || 0);
+            if (horaInicioAgendaRecepSeleccionada && durPedida && inputFinSug) inputFinSug.value = sumarMinutosRecep(horaInicioAgendaRecepSeleccionada, durPedida);
             actualizarFinSelectorAgendaRecepcion();
             renderizarSelectorAgendaRecepcion();
             return;
@@ -683,6 +724,12 @@ function conectarEventos() {
         if (inputFinBloque) inputFinBloque.value = '';
         actualizarFinSelectorAgendaRecepcion();
         renderizarSelectorAgendaRecepcion();
+    });
+    ['selFiltroBuscar', 'selFiltroRol', 'selFiltroTurno', 'selFiltroDur', 'selFiltroOrden'].forEach(id => {
+        document.getElementById(id)?.addEventListener(id === 'selFiltroBuscar' ? 'input' : 'change', () => {
+            paginaSelectorAgendaRecep = 0;
+            renderizarSelectorAgendaRecepcion();
+        });
     });
     document.getElementById('agendaRecepcionHoraFin')?.addEventListener('change', validarHorarioAgendaRecep);
     document.getElementById('agendaRecepcionHoraFin')?.addEventListener('input', validarHorarioAgendaRecep);
@@ -1036,10 +1083,52 @@ function renderizarAgendaTecnicos(fechaISO) {
 
     const pagerResumen = document.getElementById('agendaResumenPager');
     // Vista predeterminada: resumen limpio por técnico (sin línea de tiempo), paginado
+    const barraFiltros = document.getElementById('agendaFiltrosResumen');
+    if (barraFiltros) barraFiltros.hidden = Boolean(filtroTecnico);
     if (!filtroTecnico) {
-        const filas = resumenOcupacionTecnicos(fecha);
+        const A = window.RFAgenda;
+        const fBuscar = normalizarTexto(document.getElementById('agFiltroBuscar')?.value || '');
+        const fRol = document.getElementById('agFiltroRol')?.value || '';
+        const fEstado = document.getElementById('agFiltroEstado')?.value || '';
+        const fTurno = document.getElementById('agFiltroTurno')?.value || '';
+        const fOrden = document.getElementById('agFiltroOrden')?.value || 'libre';
+        const ahoraF = new Date();
+        const esHoyF = fecha === formatearFechaLocalISORecep(ahoraF);
+        const minAhoraF = ahoraF.getHours() * 60 + ahoraF.getMinutes();
+        const [vIni, vFin] = fTurno === 'manana' ? [9 * 60, 13 * 60] : (fTurno === 'tarde' ? [13 * 60, 19 * 60] : [AGENDA_INICIO_MIN, AGENDA_FIN_MIN]);
+        const todasFilas = resumenOcupacionTecnicos(fecha).map(f => {
+            const huecos = huecosLibresRecep(f.tec.nombre, fecha)
+                .map(h => ({ ini: Math.max(h.ini, vIni), fin: Math.min(h.fin, vFin) }))
+                .filter(h => h.fin - h.ini >= (A.DUR_MIN || 10));
+            const ocupadoAhora = esHoyF && f.proxima && f.proxima.ini <= minAhoraF && f.proxima.fn > minAhoraF;
+            return { ...f, huecos, libreMin: huecos.reduce((s, h) => s + h.fin - h.ini, 0), ocupadoAhora };
+        });
+        const filas = todasFilas.filter(f => {
+            if (fBuscar && !normalizarTexto(f.tec.nombre).includes(fBuscar)) return false;
+            const esIng = normalizarTexto(f.tec.rol).includes('ingeniero');
+            if (fRol === 'ingeniero' && !esIng) return false;
+            if (fRol === 'tecnico' && esIng) return false;
+            if (fTurno && !f.huecos.length) return false;
+            if (fEstado === 'espacio' && f.ocupacion >= 0.5) return false;
+            if (fEstado === 'ahora' && (f.ocupadoAhora || !f.huecos.length)) return false;
+            if (fEstado === 'ocupado' && f.ocupacion < 0.5) return false;
+            if (fEstado === 'lleno' && f.ocupacion < 0.9) return false;
+            if (fEstado === 'sincitas' && f.n > 0) return false;
+            return true;
+        });
+        const porNombre = (a, b) => a.tec.nombre.localeCompare(b.tec.nombre, 'es');
+        if (fOrden === 'ocupado') filas.sort((a, b) => b.ocupacion - a.ocupacion || porNombre(a, b));
+        else if (fOrden === 'citas') filas.sort((a, b) => b.n - a.n || porNombre(a, b));
+        else if (fOrden === 'proxima') filas.sort((a, b) => (a.proxima ? a.proxima.ini : 1e9) - (b.proxima ? b.proxima.ini : 1e9) || porNombre(a, b));
+        else if (fOrden === 'nombre') filas.sort(porNombre);
+        else if (fTurno) filas.sort((a, b) => b.libreMin - a.libreMin || porNombre(a, b));
         const aHora = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
         linea.innerHTML = '<div class="agenda-resumen" id="agendaResumenCaja"></div>';
+        if (!filas.length) {
+            document.getElementById('agendaResumenCaja').innerHTML = '<div class="agenda-vacio"><i class="fa-solid fa-filter-circle-xmark"></i>Nadie cumple esos filtros este día.</div>';
+            if (pagerResumen) pagerResumen.innerHTML = '';
+            return;
+        }
         const items = filas.map(f => {
             const prefijo = normalizarTexto(f.tec.rol).includes('ingeniero') ? 'Ing.' : 'Téc.';
             const libre = f.ocupacion < 0.5;
@@ -1125,10 +1214,10 @@ function renderizarAgendaTecnicos(fechaISO) {
         const cliente = ev.orden.cliente_nombre || 'Cliente';
         const servicio = ev.orden.falla || ev.orden.diagnostico || 'Sin detalle de servicio';
         const info = `${ev.inicio}–${ev.fin} · #${ev.orden.folio} · ${ev.orden.equipo || 'Equipo'}\n${cliente} · ${servicio}\n${ev.tecnico.nombre}`;
-        html += `<div class="agenda-evento${alto < 7 ? ' compacto' : ''}" role="button" tabindex="0" data-reprogramar-id="${escaparHTML(ev.orden.id)}" style="top:${pct(ev.ini)}%;height:${alto}%;left:calc(${ev.carril * ancho}% + 2px);width:calc(${ancho}% - 4px);--color:${color};cursor:pointer" title="${escaparHTML(info + '\nClic para mover la cita')}">
-            <span class="agenda-evento-hora">${ev.inicio}–${ev.fin}</span>
+        html += `<div class="agenda-evento" role="button" tabindex="0" data-reprogramar-id="${escaparHTML(ev.orden.id)}" style="top:${pct(ev.ini)}%;height:${alto}%;left:calc(${ev.carril * ancho}% + 2px);width:calc(${ancho}% - 4px);--color:${color};cursor:pointer" title="${escaparHTML(info + '\nClic para mover la cita')}">
+            <div class="agenda-evento-in"><span class="agenda-evento-hora">${ev.inicio}–${ev.fin}</span>
             <strong>#${escaparHTML(ev.orden.folio)} · ${escaparHTML(ev.orden.equipo || 'Equipo')}</strong>
-            <span class="agenda-evento-sub">${escaparHTML(filtroTecnico ? cliente : ev.tecnico.nombre)}</span>
+            <span class="agenda-evento-sub">${escaparHTML(filtroTecnico ? cliente : ev.tecnico.nombre)}</span></div>
         </div>`;
     });
 

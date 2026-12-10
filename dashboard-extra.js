@@ -586,7 +586,7 @@
                         <div class="order-detail-actions">
                             <button class="btn-action" data-id="${idAttr}">Editar</button>
                             ${toggle}
-                            <button type="button" class="btn-mini btn-mini-danger" data-admin-action="eliminar-producto" data-id="${idAttr}" title="Solo si no tiene movimientos ni stock">Eliminar</button>
+                            <button type="button" class="btn-mini btn-mini-danger" data-admin-action="eliminar-producto" data-id="${idAttr}">Eliminar</button>
                         </div>
                     </td>
                 </tr>`;
@@ -739,11 +739,6 @@
         await cargarOrdenes();
 
         const stock = numero(item.stock);
-        if (stock > 0) {
-            mostrarToastAdmin('No se puede eliminar', `"${nombreProducto(item)}" todavía tiene ${stock} pza(s) en stock. Ajusta el stock a cero primero.`, 'error');
-            return;
-        }
-
         const sku = normalizar(item.sku);
         const nombre = normalizar(nombreProducto(item));
         const referencias = obtenerOrdenesBase().filter((o) => {
@@ -753,26 +748,36 @@
             return (sku && texto.includes(sku)) || (nombre && texto.includes(nombre));
         });
 
-        if (referencias.length) {
-            mostrarToastAdmin('Producto con movimientos', `Aparece en ${referencias.length} orden(es). Solo puede desactivarse para conservar el historial.`, 'error');
-            return;
-        }
-
-        if (!confirm(`¿Eliminar definitivamente "${nombreProducto(item)}"? Esta acción no se puede deshacer.`)) return;
+        const datos = [];
+        if (stock > 0) datos.push(`${stock} pza(s) en stock con valor de ${dinero(stock * numero(item.precio_compra))}`);
+        if (referencias.length) datos.push(`Aparece en ${referencias.length} orden(es) del historial`);
+        const respuesta = await window.rfConfirmarEliminar({
+            tipo: 'producto',
+            nombre: nombreProducto(item),
+            datos,
+            consecuencia: 'se borrará del inventario junto con sus piezas en stock. Las órdenes conservan su texto, pero el producto ya no aparecerá en ventas, stock ni reportes.',
+            alternativa: productoActivo(item) ? 'Mejor desactivarlo' : ''
+        });
+        if (respuesta === 'alternativa') { await cambiarActivoProducto(item, false); return; }
+        if (respuesta !== 'eliminar') return;
 
         let eliminado = false;
+        let motivo = '';
         if (typeof supabaseClient !== 'undefined' && item.id != null) {
             try {
-                const { error } = await supabaseClient.from('refacciones').delete().eq('id', item.id);
-                eliminado = !error;
-            } catch (_) {
-                eliminado = false;
+                const { data, error } = await supabaseClient.rpc('eliminar_refaccion_admin', { p_id: Number(item.id) });
+                if (error) motivo = error.code === 'PGRST202'
+                    ? 'Falta activar la eliminación en la base de datos (archivo activar_eliminar_refacciones.sql).'
+                    : error.message;
+                eliminado = !error && data === true;
+                if (!error && !eliminado) motivo = 'La pieza ya no existe en la base de datos.';
+            } catch (e) {
+                motivo = e && e.message ? e.message : 'Error de conexión.';
             }
         }
 
         if (!eliminado) {
-            await cambiarActivoProducto(item, false);
-            mostrarToastAdmin('No se pudo eliminar', 'El producto se marcó como inactivo para proteger el historial.', 'aviso');
+            mostrarToastAdmin('No se pudo eliminar', motivo || 'La base de datos no permitió borrarlo.', 'error');
             return;
         }
 
@@ -1181,6 +1186,10 @@
     // =========================================================
     // PROVEEDORES: CONCENTRADO, BÚSQUEDA Y PRODUCTOS
     // =========================================================
+    // Un proveedor eliminado se conserva en sus piezas como "Nombre (eliminado)"
+    const SUFIJO_PROV_ELIMINADO = ' (eliminado)';
+    function proveedorEliminado(nombre) { return /\(eliminado\)\s*$/i.test(String(nombre || '')); }
+
     function sincronizarProveedoresEnSelectores() {
         const nombres = new Set([
             ...leerProveedoresAdministrados(),
@@ -1198,6 +1207,7 @@
                 select.appendChild(opcion);
                 existentes.add(normalizar(nombre));
             });
+            if (id === 'ref-proveedor') Array.from(select.options).forEach(o => { o.hidden = proveedorEliminado(o.value); });
         });
     }
 
@@ -1337,11 +1347,10 @@
         const visibles = window.repairflowPaginar('admin-suppliers', lista, 5, 'paginadorProveedoresAdmin', () => renderizarProveedoresAdmin(false));
         tbody.innerHTML = visibles.map((proveedor) => {
             const key = codAttr(proveedor.key);
-            const puedeEliminar = proveedor.productos === 0
-                && normalizar(proveedor.nombre) !== 'sin proveedor'
-                && leerProveedoresAdministrados().some(nombre => normalizar(nombre) === normalizar(proveedor.nombre));
+            const eliminado = proveedorEliminado(proveedor.nombre);
+            const puedeEliminar = normalizar(proveedor.nombre) !== 'sin proveedor' && !eliminado;
             return `<tr class="order-summary-row">
-                <td><strong>${esc(proveedor.nombre)}</strong><small class="table-secondary-line">${esc((proveedor.listaCategorias || []).slice(0, 3).join(', ') || 'Sin categorías')}</small></td>
+                <td><strong>${esc(eliminado ? proveedor.nombre.replace(/\s*\(eliminado\)\s*$/i, '') : proveedor.nombre)}</strong>${eliminado ? ' <span class="badge-inactivo" title="Ya no está en el catálogo; sus piezas conservan el nombre">Eliminado</span>' : ''}<small class="table-secondary-line">${esc((proveedor.listaCategorias || []).slice(0, 3).join(', ') || 'Sin categorías')}</small></td>
                 <td class="mono-text td-num">${proveedor.productos}</td>
                 <td class="mono-text td-num">${proveedor.unidades}</td>
                 <td class="mono-text td-num"${proveedor.stockBajo ? ' style="color:#b45309;font-weight:700;"' : ''}>${proveedor.stockBajo}</td>
@@ -1359,7 +1368,7 @@
                     <button type="button" class="btn-mini" data-admin-action="ver-productos-proveedor" data-key="${key}"><i class="fa-solid fa-boxes-stacked"></i> Ver productos</button>
                     ${puedeEliminar
                         ? `<button type="button" class="btn-mini btn-mini-danger" data-admin-action="eliminar-proveedor" data-key="${key}">Eliminar</button>`
-                        : `<button type="button" class="btn-mini btn-mini-danger" disabled title="Reasigna o elimina primero las refacciones vinculadas">Eliminar</button>`}
+                        : (eliminado ? '' : `<button type="button" class="btn-mini btn-mini-danger" disabled title="Agrupa las refacciones sin proveedor; no es un proveedor real">Eliminar</button>`)}
                 </div></td>
             </tr>`;
         }).join('');
@@ -1390,30 +1399,67 @@
         mostrarToastAdmin('Proveedor agregado', `${nombre} ya está disponible para asignarse a refacciones.`);
     }
 
-    function eliminarProveedorAdmin(claveCodificada) {
+    async function eliminarProveedorAdmin(claveCodificada) {
         let clave = claveCodificada || '';
         try { clave = decodeURIComponent(clave); } catch (_) {}
         const proveedor = construirProveedores().find(item => item.key === clave);
         if (!proveedor) return;
-        if (!leerProveedoresAdministrados().some(nombre => normalizar(nombre) === clave)) {
-            mostrarToastAdmin('Proveedor protegido', 'Los proveedores integrados no se eliminan desde este catálogo.', 'aviso');
-            return;
+
+        const datos = [];
+        if (proveedor.productos > 0) datos.push(`${proveedor.productos} refacción(es) registradas con este proveedor`);
+        if (proveedor.unidades > 0) datos.push(`${proveedor.unidades} pza(s) en stock con valor de ${dinero(proveedor.valorCompra)}`);
+        const respuesta = await window.rfConfirmarEliminar({
+            tipo: 'proveedor',
+            nombre: proveedor.nombre,
+            datos,
+            consecuencia: 'saldrá del catálogo y ya no podrás elegirlo en piezas nuevas. Sus refacciones no se mueven: conservan su stock, precios y el nombre del proveedor, marcado como "(eliminado)".'
+        });
+        if (respuesta !== 'eliminar') return;
+
+        if (proveedor.items.length && typeof supabaseClient !== 'undefined') {
+            const ids = proveedor.items.map(i => i.id).filter(id => id != null);
+            const marcado = proveedor.nombre + SUFIJO_PROV_ELIMINADO;
+            let fallo = null;
+            const hechos = [];
+            for (const i of proveedor.items.filter(x => x.id != null)) {
+                const { error } = await supabaseClient.rpc('guardar_refaccion_admin', {
+                    p_id: Number(i.id),
+                    p_sku: i.sku || '',
+                    p_nombre: i.nombre || i.descripcion || '',
+                    p_categoria: i.categoria || '',
+                    p_proveedor: marcado,
+                    p_compatibilidad: i.compatibilidad || '',
+                    p_stock: numero(i.stock),
+                    p_precio_compra: numero(i.precio_compra),
+                    p_precio_venta: numero(i.precio_venta)
+                });
+                if (error) { fallo = error; break; }
+                i.proveedor = marcado;
+                hechos.push(i);
+            }
+            if (fallo) {
+                mostrarToastAdmin('No se pudo eliminar', `Se marcaron ${hechos.length} de ${ids.length} refacciones; error: ${fallo.message}`, 'error');
+                renderizarProveedoresAdmin();
+                return;
+            }
+            try {
+                if (typeof cacheRefacciones !== 'undefined' && Array.isArray(cacheRefacciones)) {
+                    cacheRefacciones.forEach(r => { if (ids.some(id => String(id) === String(r.id))) r.proveedor = marcado; });
+                }
+            } catch (_) {}
+            sincronizarProveedoresEnSelectores();
         }
-        if (proveedor.productos > 0) {
-            mostrarToastAdmin('Proveedor en uso', 'Reasigna o elimina sus refacciones antes de quitarlo del catálogo.', 'aviso');
-            return;
-        }
-        if (!confirm(`¿Eliminar el proveedor "${proveedor.nombre}" del catálogo local?`)) return;
         guardarProveedoresAdministrados(leerProveedoresAdministrados().filter(nombre => normalizar(nombre) !== clave));
         ['filtro-proveedor', 'ref-proveedor'].forEach(id => {
             const select = document.getElementById(id);
             if (!select) return;
             Array.from(select.options).forEach(opcion => {
-                if (normalizar(opcion.value) === clave && !opcion.parentElement?.label) opcion.remove();
+                if (opcion.value && normalizar(opcion.value) === clave) opcion.remove();
             });
         });
         renderizarProveedoresAdmin();
-        mostrarToastAdmin('Proveedor eliminado', `${proveedor.nombre} se quitó del catálogo local.`);
+        if (typeof repintarInventario === 'function') repintarInventario();
+        mostrarToastAdmin('Proveedor eliminado', `${proveedor.nombre} se quitó del catálogo.${proveedor.items.length ? ` Sus ${proveedor.items.length} refacción(es) conservan su nombre.` : ''}`);
     }
 
     function abrirProductosProveedorAdmin(claveCodificada) {
@@ -2164,6 +2210,7 @@
         if (reiniciarVista) window.repairflowResetPagina('admin-technicians');
 
         const lista = tecnicosFiltradosAdmin();
+        actualizarBadgePendientes();
 
         if (!lista.length) {
             tbody.innerHTML = '<tr><td colspan="5" class="admin-empty">No hay técnicos ni ingenieros registrados.</td></tr>';
@@ -2178,9 +2225,9 @@
             const toggle = tec.activo
                 ? `<button type="button" class="btn-mini btn-mini-danger" data-admin-action="desactivar-tecnico" data-id="${idAttr}" data-nombre="${nombreAttr}">Desactivar</button>`
                 : `<button type="button" class="btn-mini btn-mini-success" data-admin-action="reactivar-tecnico" data-id="${idAttr}" data-nombre="${nombreAttr}">Reactivar</button>`;
-            const eliminar = tec.total === 0 && tec.id != null
+            const eliminar = tec.id != null
                 ? `<button type="button" class="btn-mini btn-mini-danger" data-admin-action="eliminar-tecnico" data-id="${idAttr}" data-nombre="${nombreAttr}">Eliminar</button>`
-                : `<button type="button" class="btn-mini btn-mini-danger" disabled title="${tec.total > 0 ? `Tiene ${tec.total} orden(es); solo puede desactivarse` : 'Sin ficha en usuarios'}">Eliminar</button>`;
+                : `<button type="button" class="btn-mini btn-mini-danger" disabled title="Solo aparece por nombre en órdenes antiguas; no tiene cuenta">Eliminar</button>`;
 
             const activas = tec.ordenesActivas || [];
             const maxCarga = Math.max(8, ...lista.map(t => (t.ordenesActivas || []).length));
@@ -2280,6 +2327,244 @@
     async function exportarCargaFiltradaAdmin() { generarReporteAdmin('excel', await specCargaAdmin(), 'orden(es)'); }
     async function imprimirCargaFiltradaAdmin() { generarReporteAdmin('pdf', await specCargaAdmin()); }
 
+    // =========================================================
+    // PENDIENTES DE ASIGNAR: equipos activos sin técnico válido
+    // (recién registrados sin asignar, o con técnico eliminado/desactivado)
+    // =========================================================
+    const MOTIVO_PENDIENTE = { sin: 'Sin técnico', eliminado: 'Técnico eliminado', inactivo: 'Técnico desactivado' };
+
+    function isoLocalAdmin(fecha) {
+        return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+    }
+
+    function tecnicosAsignables() {
+        return tecnicosExtra.filter(tec => {
+            const rol = normalizar(tec.rol);
+            return (rol.includes('tecnico') || rol.includes('ingeniero') || !tec.rol) && tecnicoActivo(tec);
+        });
+    }
+
+    function tecnicoDeOrden(nombreOrden) {
+        const buscado = normalizar(nombreOrden);
+        if (!buscado) return null;
+        return tecnicosExtra.find(tec => normalizar(tec.nombre) === buscado)
+            || tecnicosExtra.find(tec => { const c = normalizar(tec.nombre); return c && (buscado.includes(c) || c.includes(buscado)); })
+            || null;
+    }
+
+    function motivoPendiente(orden) {
+        if (!ordenActivaEnTaller(orden)) return '';
+        const grupo = typeof window.repairflowGrupoEstado === 'function' ? window.repairflowGrupoEstado(orden.estatus) : '';
+        if (grupo === 'listo' || normalizar(orden.estatus).includes('listo')) return '';
+        const nombre = String(orden.tecnico || '').trim();
+        if (!nombre || normalizar(nombre) === 'sin asignar') return 'sin';
+        if (!tecnicosExtra.length) return '';
+        const tec = tecnicoDeOrden(nombre);
+        if (!tec) return 'eliminado';
+        if (!tecnicoActivo(tec)) return 'inactivo';
+        return '';
+    }
+
+    function listaPendientesAdmin() {
+        return obtenerOrdenesBase().map(orden => ({ orden, motivo: motivoPendiente(orden) })).filter(item => item.motivo);
+    }
+
+    function actualizarBadgePendientes() {
+        const badge = document.getElementById('badgePendientesAdmin');
+        if (!badge) return;
+        const total = listaPendientesAdmin().length;
+        badge.textContent = total;
+        badge.hidden = total === 0;
+    }
+
+    function claveCitaOrden(orden) {
+        const fecha = orden.fecha_cita ? String(orden.fecha_cita).slice(0, 10) : '';
+        return fecha ? `${fecha} ${String(orden.hora_cita || '99:99').slice(0, 5)}` : '9999';
+    }
+
+    function pendientesFiltradosAdmin() {
+        const todas = listaPendientesAdmin();
+        const val = id => document.getElementById(id)?.value || '';
+        const texto = normalizar(val('pendBuscar'));
+        const motivo = val('pendMotivo');
+        const cita = val('pendCita');
+        const prioridad = val('pendPrioridad');
+        const orden = val('pendOrden') || 'cita';
+        const hoy = isoLocalAdmin(new Date());
+        const en7 = isoLocalAdmin(new Date(Date.now() + 7 * 86400000));
+        const esUrgente = o => normalizar(o.prioridad).includes('urg');
+
+        const filtradas = todas.filter(({ orden: o, motivo: m }) => {
+            if (texto && !normalizar(`${o.folio} ${o.equipo} ${o.cliente_nombre} ${o.falla} ${o.tecnico}`).includes(texto)) return false;
+            if (motivo && m !== motivo) return false;
+            if (prioridad === 'urgente' && !esUrgente(o)) return false;
+            if (prioridad === 'normal' && esUrgente(o)) return false;
+            const f = o.fecha_cita ? String(o.fecha_cita).slice(0, 10) : '';
+            if (cita === 'hoy' && f !== hoy) return false;
+            if (cita === 'semana' && !(f && f >= hoy && f <= en7)) return false;
+            if (cita === 'vencidas' && !(f && f < hoy)) return false;
+            if (cita === 'sin' && f) return false;
+            return true;
+        });
+
+        filtradas.sort((a, b) => {
+            if (orden === 'antiguas') return String(fechaRegistroOrden(a.orden)).localeCompare(String(fechaRegistroOrden(b.orden)));
+            if (orden === 'urgentes') {
+                const u = Number(esUrgente(b.orden)) - Number(esUrgente(a.orden));
+                if (u) return u;
+            }
+            return claveCitaOrden(a.orden).localeCompare(claveCitaOrden(b.orden));
+        });
+        return { todas, filtradas };
+    }
+
+    function renderPendientesAdmin(reiniciarVista = true) {
+        const tbody = document.getElementById('tablaPendientesAdmin');
+        if (!tbody) return;
+        if (reiniciarVista) window.repairflowResetPagina('admin-pendientes');
+        actualizarBadgePendientes();
+
+        const { todas, filtradas } = pendientesFiltradosAdmin();
+        const resumen = document.getElementById('pendientesResumen');
+        if (resumen) resumen.textContent = `${filtradas.length} de ${todas.length} equipo(s) esperando técnico.`;
+
+        if (!filtradas.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="admin-empty">${todas.length ? 'Ningún pendiente coincide con los filtros.' : 'Todo está asignado. No hay equipos esperando técnico.'}</td></tr>`;
+            document.getElementById('paginadorPendientesAdmin')?.replaceChildren();
+            return;
+        }
+
+        const hoy = isoLocalAdmin(new Date());
+        const visibles = window.repairflowPaginar('admin-pendientes', filtradas, 5, 'paginadorPendientesAdmin', () => renderPendientesAdmin(false));
+        tbody.innerHTML = visibles.map(({ orden: o, motivo }) => {
+            const f = o.fecha_cita ? String(o.fecha_cita).slice(0, 10) : '';
+            const hora = o.hora_cita ? String(o.hora_cita).slice(0, 5) + (o.hora_fin ? '–' + String(o.hora_fin).slice(0, 5) : '') : '';
+            const vencida = f && f < hoy;
+            const urgente = normalizar(o.prioridad).includes('urg');
+            return `<tr class="order-summary-row">
+                <td><span class="folio-chip">#${esc(o.folio)}</span>${urgente ? '<small class="pend-urgente">Urgente</small>' : ''}</td>
+                <td><strong class="table-primary-line">${esc(o.equipo || 'Equipo')}</strong><small class="table-secondary-line">${esc(o.cliente_nombre || o.falla || '')}</small></td>
+                <td><span class="pend-motivo pend-motivo-${motivo}">${MOTIVO_PENDIENTE[motivo]}</span>${motivo !== 'sin' && o.tecnico ? `<small class="table-secondary-line">Antes: ${esc(o.tecnico)}</small>` : ''}</td>
+                <td>${f ? `<span class="${vencida ? 'pend-vencida' : ''}">${mostrarFecha(f)}</span><small class="table-secondary-line">${vencida ? 'Vencida' : esc(hora || 'Sin hora')}</small>` : '<span class="pend-sin-cita">Sin cita</span>'}</td>
+                <td><button type="button" class="btn-mini btn-mini-primary" data-admin-action="asignar-pendiente" data-folio="${esc(o.folio)}"><i class="fa-solid fa-user-plus"></i> Asignar</button></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function specPendientesAdmin() {
+        const { todas, filtradas } = pendientesFiltradosAdmin();
+        return {
+            titulo: 'Reporte de equipos pendientes de asignar',
+            descripcion: 'Equipos activos sin técnico (sin asignar, con técnico eliminado o desactivado) según los filtros de la pantalla Técnicos.',
+            archivo: 'RepairFlow_Pendientes_Asignar',
+            filtros: [
+                ['Búsqueda', filtroTxt('pendBuscar', 'Sin búsqueda')],
+                ['Motivo', filtroTxt('pendMotivo')],
+                ['Cita', filtroTxt('pendCita')],
+                ['Prioridad', filtroTxt('pendPrioridad')]
+            ],
+            resumen: [
+                { etiqueta: 'Equipos en el reporte', valor: filtradas.length, tipo: 'numero' },
+                { etiqueta: 'Pendientes en total', valor: todas.length, tipo: 'numero' },
+                { etiqueta: 'Urgentes', valor: filtradas.filter(x => normalizar(x.orden.prioridad).includes('urg')).length, tipo: 'numero' },
+                { etiqueta: 'Valor cotizado', valor: filtradas.reduce((s, x) => s + numero(x.orden.costo), 0), tipo: 'moneda' }
+            ],
+            columnas: [
+                { titulo: 'Folio', tipo: 'texto', ancho: 11 },
+                { titulo: 'Ingreso', tipo: 'fecha', ancho: 12 },
+                { titulo: 'Cita', tipo: 'fecha', ancho: 12 },
+                { titulo: 'Equipo', tipo: 'texto', ancho: 26 },
+                { titulo: 'Cliente', tipo: 'texto', ancho: 24 },
+                { titulo: 'Motivo', tipo: 'texto', ancho: 18 },
+                { titulo: 'Técnico anterior', tipo: 'texto', ancho: 20 },
+                { titulo: 'Estatus', tipo: 'texto', ancho: 16 },
+                { titulo: 'Cotizado', tipo: 'moneda', ancho: 13, total: true }
+            ],
+            filas: filtradas.map(({ orden: o, motivo }) => [`#${o.folio || ''}`, fechaRegistroOrden(o), o.fecha_cita ? String(o.fecha_cita).slice(0, 10) : '',
+                o.equipo || '', o.cliente_nombre || '', MOTIVO_PENDIENTE[motivo], motivo === 'sin' ? '' : (o.tecnico || ''), o.estatus || 'Recibido', numero(o.costo)]),
+            agruparPor: 5
+        };
+    }
+
+    // ---------- Asignar: misma ventana "Asignar cita" de Recepción (rf-asignar-cita.js) ----------
+    async function abrirAsignarTecnicoAdmin(folio) {
+        await Promise.all([cargarOrdenes(true), cargarTecnicos()]);
+        const orden = obtenerOrdenesBase().find(o => String(o.folio) === String(folio));
+        if (!orden) { mostrarToastAdmin('Orden no encontrada', `No se encontró el folio #${folio}.`, 'error'); return; }
+        if (!window.rfAsignarCita) { mostrarToastAdmin('No disponible', 'No se cargó la ventana de citas.', 'error'); return; }
+
+        const A = window.RFAgenda;
+        const fechaOrig = orden.fecha_cita ? String(orden.fecha_cita).slice(0, 10) : '';
+        const ini = orden.hora_cita ? A.aMin(orden.hora_cita) : null;
+        const fin = orden.hora_fin ? A.aMin(orden.hora_fin) : null;
+        const citaTxt = fechaOrig ? `cita original ${mostrarFecha(fechaOrig)}${ini != null ? ' ' + A.aHora(ini) + (fin ? '–' + A.aHora(fin) : '') : ''}` : 'sin cita';
+        const resultado = await window.rfAsignarCita.abrir({
+            ordenes: obtenerOrdenesBase(),
+            tecnicos: tecnicosAsignables(),
+            fecha: fechaOrig,
+            excluirFolio: orden.folio,
+            duracion: ini != null && fin != null ? fin - ini : 0,
+            titulo: `Reasignar · #${orden.folio}`,
+            subtitulo: `${orden.equipo || 'Equipo'}${orden.cliente_nombre ? ' · ' + orden.cliente_nombre : ''} · ${citaTxt}`,
+            textoBoton: 'Asignar'
+        });
+        if (resultado) await guardarAsignacionAdmin(orden, resultado);
+    }
+
+    async function guardarAsignacionAdmin(orden, r) {
+        const cambios = { tecnico: r.tecnico, fecha_cita: r.fecha, hora_cita: r.inicio, hora_fin: r.fin };
+        const { data, error } = await supabaseClient.from('ordenes').update(cambios).eq('folio', orden.folio).select('folio');
+        if (error || !Array.isArray(data) || !data.length) {
+            mostrarToastAdmin('No se pudo asignar', error ? error.message : 'La base de datos no permitió guardar el cambio.', 'error');
+            return;
+        }
+        try {
+            await supabaseClient.from('historial_orden').insert([{
+                folio: orden.folio,
+                usuario: localStorage.getItem('userName') || 'Administrador',
+                accion: 'Técnico asignado',
+                detalle: `${r.tecnico} · cita ${mostrarFecha(r.fecha)} ${r.inicio}–${r.fin}`
+            }]);
+        } catch (_) { /* el historial es informativo */ }
+        Object.assign(orden, cambios);
+        mostrarToastAdmin('Técnico asignado', `#${orden.folio} quedó con ${r.tecnico} el ${mostrarFecha(r.fecha)} de ${r.inicio} a ${r.fin}.`);
+        renderPendientesAdmin(false);
+        renderGestionTecnicos(false);
+        if (!document.querySelector('[data-panel-tecnicos="carga"]')?.hidden) cargarCargaTrabajoActiva(false);
+        if (typeof window.cargarPanelGeneralAdmin === 'function') window.cargarPanelGeneralAdmin();
+    }
+
+    // Al eliminar un técnico, sus equipos activos quedan sin técnico (y aparecen en Pendientes)
+    async function liberarOrdenesDeTecnico(ordenesActivas, nombreAnterior) {
+        const folios = (ordenesActivas || []).filter(o => !normalizar(o.estatus).includes('listo')).map(o => o.folio);
+        if (!folios.length) return 0;
+        const { data, error } = await supabaseClient.from('ordenes').update({ tecnico: null }).in('folio', folios).select('folio');
+        if (error || !Array.isArray(data) || !data.length) return 0;
+        const movidos = new Set(data.map(x => String(x.folio)));
+        obtenerOrdenesBase().forEach(o => { if (movidos.has(String(o.folio))) o.tecnico = null; });
+        try {
+            const usuario = localStorage.getItem('userName') || 'Administrador';
+            await supabaseClient.from('historial_orden').insert([...movidos].map(folio => ({
+                folio, usuario, accion: 'Pendiente de asignar', detalle: `El técnico ${nombreAnterior} fue eliminado`
+            })));
+        } catch (_) { /* informativo */ }
+        actualizarBadgePendientes();
+        return movidos.size;
+    }
+
+    function inicializarPendientesAdmin() {
+        document.getElementById('pendBuscar')?.addEventListener('input', () => renderPendientesAdmin(true));
+        ['pendMotivo', 'pendCita', 'pendPrioridad', 'pendOrden'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderPendientesAdmin(true)));
+        document.getElementById('btnLimpiarPendientes')?.addEventListener('click', () => {
+            ['pendBuscar', 'pendMotivo', 'pendCita', 'pendPrioridad'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            const ord = document.getElementById('pendOrden'); if (ord) ord.value = 'cita';
+            renderPendientesAdmin(true);
+        });
+        document.getElementById('btnExportarPendientesAdmin')?.addEventListener('click', () => generarReporteAdmin('excel', specPendientesAdmin(), 'equipo(s)'));
+        document.getElementById('btnImprimirPendientesAdmin')?.addEventListener('click', () => generarReporteAdmin('pdf', specPendientesAdmin()));
+
+    }
+
     // Vista de la pestaña Técnicos: una sola tabla a la vez
     function mostrarVistaTecnicosAdmin(vista) {
         document.querySelectorAll('[data-vista-tecnicos]').forEach(boton => {
@@ -2291,6 +2576,7 @@
             panel.hidden = panel.dataset.panelTecnicos !== vista;
         });
         if (vista === 'carga') cargarCargaTrabajoActiva(false);
+        if (vista === 'pendientes') renderPendientesAdmin(true);
         setTimeout(() => window.repairflowRevisarAjusteTablas && window.repairflowRevisarAjusteTablas(), 30);
     }
 
@@ -2548,7 +2834,7 @@
 
         mostrarToastAdmin(
             activo ? 'Técnico reactivado' : 'Técnico desactivado',
-            `${tec.nombre} ${activo ? 'vuelve a estar disponible.' : 'queda inactivo; su historial se conserva.'}${guardadoEnBD ? '' : ' (respaldo local)'}`
+            `${tec.nombre} ${activo ? 'vuelve a estar disponible.' : 'queda inactivo; su historial se conserva y sus equipos activos aparecen en «Pendientes de asignar».'}${guardadoEnBD ? '' : ' (respaldo local)'}`
         );
         renderGestionTecnicos();
     }
@@ -2561,23 +2847,32 @@
             return normalizar(item.nombre) === normalizar(tec.nombre);
         });
 
-        if (metrica && metrica.total > 0) {
-            mostrarToastAdmin('Técnico con movimientos', `${tec.nombre} tiene ${metrica.total} orden(es). Solo puede desactivarse para no perder el historial.`, 'error');
-            return;
-        }
-
         if (tec.id == null) {
-            mostrarToastAdmin('No se puede eliminar', 'Este técnico no tiene ficha en la tabla de usuarios.', 'error');
+            mostrarToastAdmin('No se puede eliminar', 'Este técnico no tiene ficha en la tabla de usuarios; solo aparece por nombre en órdenes antiguas.', 'error');
             return;
         }
 
-        if (!confirm(`¿Eliminar definitivamente a ${tec.nombre}? Solo se permite porque no tiene órdenes registradas.`)) return;
+        const datos = [];
+        if (metrica && metrica.total > 0) {
+            datos.push(`${metrica.total} orden(es) registradas a su nombre`);
+            if (metrica.ordenesActivas.length) datos.push(`${metrica.ordenesActivas.length} equipo(s) todavía en su mesa de trabajo`);
+            if (metrica.cobrado > 0) datos.push(`${dinero(metrica.cobrado)} cobrados en sus órdenes`);
+        }
+        const respuesta = await window.rfConfirmarEliminar({
+            tipo: 'técnico',
+            nombre: tec.nombre,
+            datos,
+            consecuencia: 'ya no podrá iniciar sesión ni recibir citas. Sus órdenes terminadas conservan su nombre en el historial, y sus equipos activos pasarán a «Pendientes de asignar» para que los des a otro técnico.',
+            alternativa: tecnicoActivo(tec) ? 'Mejor desactivarlo' : ''
+        });
+        if (respuesta === 'alternativa') { await cambiarActivoTecnico(tec, false); return; }
+        if (respuesta !== 'eliminar') return;
 
         let eliminado = false;
         if (typeof supabaseClient !== 'undefined') {
             try {
-                const { error } = await supabaseClient.from('usuarios').delete().eq('id', tec.id);
-                eliminado = !error;
+                const { data, error } = await supabaseClient.from('usuarios').delete().eq('id', tec.id).select('id');
+                eliminado = !error && Array.isArray(data) && data.length > 0;
             } catch (_) {
                 eliminado = false;
             }
@@ -2585,7 +2880,7 @@
 
         if (!eliminado) {
             await cambiarActivoTecnico(tec, false);
-            mostrarToastAdmin('No se pudo eliminar', 'La cuenta se desactivó para conservar la integridad de los datos.', 'aviso');
+            mostrarToastAdmin('No se pudo eliminar', 'La base de datos no permitió borrarlo; la cuenta se desactivó.', 'aviso');
             return;
         }
 
@@ -2598,7 +2893,8 @@
         } catch (_) {
             // Caché global no disponible.
         }
-        mostrarToastAdmin('Técnico eliminado', `${tec.nombre} se eliminó correctamente.`);
+        const movidas = await liberarOrdenesDeTecnico(metrica ? metrica.ordenesActivas : [], tec.nombre);
+        mostrarToastAdmin('Técnico eliminado', `${tec.nombre} se eliminó.${movidas ? ` ${movidas} equipo(s) pasaron a «Pendientes de asignar».` : ''}`);
         renderGestionTecnicos();
     }
 
@@ -2821,6 +3117,7 @@
         document.querySelectorAll('[data-vista-tecnicos]').forEach(boton => {
             boton.addEventListener('click', () => mostrarVistaTecnicosAdmin(boton.dataset.vistaTecnicos));
         });
+        inicializarPendientesAdmin();
         document.getElementById('btnExportarCargaAdmin')?.addEventListener('click', exportarCargaFiltradaAdmin);
         document.getElementById('btnImprimirCargaAdmin')?.addEventListener('click', imprimirCargaFiltradaAdmin);
         document.getElementById('btnLimpiarFiltrosCarga')?.addEventListener('click', () => {
@@ -2849,7 +3146,7 @@
                 } else if (accion === 'ver-productos-proveedor') {
                     abrirProductosProveedorAdmin(key);
                 } else if (accion === 'eliminar-proveedor') {
-                    eliminarProveedorAdmin(key);
+                    await eliminarProveedorAdmin(key);
                 } else if (accion === 'reporte-tecnico') {
                     await abrirReporteTecnicoAdmin(nombre);
                 } else if (accion === 'cancelar-orden-extra') {
@@ -2873,6 +3170,8 @@
                 } else if (accion === 'reactivar-tecnico') {
                     const tec = buscarTecnico(id, nombre);
                     await cambiarActivoTecnico(tec, true);
+                } else if (accion === 'asignar-pendiente') {
+                    await abrirAsignarTecnicoAdmin(folio);
                 } else if (accion === 'eliminar-tecnico') {
                     const tec = buscarTecnico(id, nombre);
                     await eliminarTecnico(tec);
@@ -2887,9 +3186,8 @@
 
         // Precarga silenciosa para que las pestañas abran con datos.
         setTimeout(() => {
-            cargarOrdenes();
+            Promise.all([cargarOrdenes(), cargarTecnicos()]).then(() => actualizarBadgePendientes()).catch(() => {});
             cargarRefacciones();
-            cargarTecnicos();
         }, 1200);
     }
 

@@ -55,6 +55,16 @@
         .cli-guia b { font-size: .8rem; font-weight: 600; color: #334155; }
         .cli-guia small { font-size: .72rem; color: #94a3b8; }
         .cli-panel:has(.cli-resultado.visible) .cli-guia { display: none; }
+        /* Preguntas frecuentes: discretas, debajo de los pasos */
+        .cli-panel > .cli-faq { margin-top: 30px; }
+        .cli-panel > .cli-faq .cli-tit-sec { font-size: .7rem; font-weight: 600; color: #94a3b8; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 2px; }
+        .cli-panel > .cli-faq summary { padding: 7px 0; font-size: .76rem; font-weight: 500; color: #475569; }
+        .cli-panel > .cli-faq summary:hover { color: #1e293b; }
+        .cli-panel > .cli-faq summary::after { font-size: .66rem; color: #94a3b8; }
+        .cli-panel > .cli-faq details { border-bottom-color: #f1f5f9; }
+        .cli-panel > .cli-faq details[open] summary { color: #1e293b; }
+        .cli-panel > .cli-faq p { font-size: .74rem; color: #64748b; margin-bottom: 8px; }
+        .cli-panel:has(.cli-resultado.visible) > .cli-faq { display: none; }
         .cli-contacto { color: #94a3b8; }
         .cli-contacto a { color: #64748b; text-decoration: none; }
         .cli-contacto a:hover { color: #1d4ed8; }
@@ -155,7 +165,17 @@
             .cli-buscar { flex-direction: column; }
             .cli-btn { justify-content: center; }
         }
-    </style>
+            /* Pantallas bajas: más compacto para que todo quepa sin scroll */
+        @media (min-width: 600px) and (max-height: 720px) {
+            body { padding-top: 10px !important; padding-bottom: 10px !important; }
+            .cli-panel { padding: 24px 40px 16px; }
+            .cli-cabeza .cli-logo { height: 44px; margin-bottom: 12px; }
+            .cli-guia { margin-top: 18px; }
+            .cli-panel > .cli-faq { margin-top: 16px; }
+            .cli-panel > .cli-faq summary { padding: 5px 0; }
+            .cli-acceso { margin-top: 16px; padding-top: 10px; }
+            .cli-firma { margin-top: 8px !important; }
+        }</style>
 </head>
 <body>
 
@@ -180,6 +200,26 @@
                 <li><span><i class="fa-solid fa-magnifying-glass"></i></span><b>Consulta</b><small>Escríbelo y busca</small></li>
                 <li><span><i class="fa-solid fa-list-check"></i></span><b>Revisa el avance</b><small>De la recepción a la entrega</small></li>
             </ol>
+
+            <div class="cli-faq">
+                <p class="cli-tit-sec">Preguntas frecuentes</p>
+                <details>
+                    <summary>¿Cada cuándo se actualiza el estado?</summary>
+                    <p>En cuanto el técnico registra un avance en el taller.</p>
+                </details>
+                <details>
+                    <summary>¿Puedo recoger mi equipo si dice “Listo para entrega”?</summary>
+                    <p>Sí. Acude al taller en horario de atención con tu ticket o folio.</p>
+                </details>
+                <details>
+                    <summary>¿Qué hago si perdí mi ticket?</summary>
+                    <p>Escríbenos con tu nombre y los datos del equipo; con tu identificación te ayudamos a recuperarlo.</p>
+                </details>
+                <details>
+                    <summary>¿La reparación tiene garantía?</summary>
+                    <p>Sí. Todos los servicios incluyen garantía presentando tu ticket o folio.</p>
+                </details>
+            </div>
 
             <div class="cli-zona">
                 <div class="cli-resultado" id="statusResult" aria-live="polite">

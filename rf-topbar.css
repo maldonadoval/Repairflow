@@ -103,3 +103,25 @@ header.rf-topbar .rf-topbar-logout:hover { background: #fef2f2 !important; }
     header.rf-topbar { padding: 0 12px !important; }
     header.rf-topbar .rf-topbar-slogan { display: none; }
 }
+@media (max-width: 560px) {
+    header.rf-topbar { gap: 10px; }
+    header.rf-topbar .rf-topbar-logo { height: 26px !important; }
+    header.rf-topbar .rf-topbar-user { gap: 10px; min-width: 0; }
+    header.rf-topbar .rf-topbar-id { min-width: 0; }
+    header.rf-topbar .rf-topbar-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+    /* Cerrar sesión solo con icono para que no se parta en dos renglones */
+    header.rf-topbar .rf-topbar-logout { font-size: 0 !important; width: 34px; padding: 0 !important; justify-content: center; flex: none; }
+    header.rf-topbar .rf-topbar-logout i { font-size: .86rem; }
+}
+
+/* Ventanas emergentes: nunca más altas que la pantalla; si no caben, se deslizan por dentro */
+.modal-backdrop-custom, .modal { box-sizing: border-box; }
+.modal-backdrop-custom > .modal-abono-box,
+.modal > .modal-box {
+    max-height: calc(100vh - 24px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+}
+@media (max-width: 560px) {
+    .modal-backdrop-custom > .modal-abono-box, .modal > .modal-box { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; }
+}

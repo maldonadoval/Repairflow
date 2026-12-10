@@ -8,7 +8,7 @@
     <!-- Favicon de Digital Processes -->
     <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
     
-    <link rel="stylesheet" href="dashboard-styles.css?v=20261209221516">
+    <link rel="stylesheet" href="dashboard-styles.css?v=20261210001539">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -256,7 +256,7 @@
             }
         }
     </style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261209221516">
+<link rel="stylesheet" href="rf-topbar.css?v=20261210001539">
 </head>
 <body>
     <!-- Barra Superior -->
@@ -267,7 +267,7 @@
         </div>
         <div class="rf-topbar-user">
             <div class="rf-topbar-id"><span class="rf-topbar-name" id="userNameDisplay">Administrador</span><span class="rf-topbar-role">Administrador</span></div>
-            <a href="index.html" class="rf-topbar-logout" id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
+            <a href="index.html" class="rf-topbar-logout" id="btnLogout" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
         </div>
     </header>
 
@@ -554,6 +554,7 @@
                         <div class="rf-segmented" role="tablist" aria-label="Vista de técnicos">
                             <button type="button" class="active" role="tab" aria-selected="true" data-vista-tecnicos="personal"><i class="fa-solid fa-user-gear"></i> Personal y carga</button>
                             <button type="button" role="tab" aria-selected="false" data-vista-tecnicos="carga"><i class="fa-solid fa-list-check"></i> Órdenes en taller</button>
+                            <button type="button" role="tab" aria-selected="false" data-vista-tecnicos="pendientes"><i class="fa-solid fa-user-clock"></i> Pendientes de asignar <span class="rf-seg-badge" id="badgePendientesAdmin" hidden>0</span></button>
                         </div>
                     </div>
                 </div>
@@ -636,6 +637,59 @@
                         </div>
                         <div class="preview-pagination" id="paginadorCargaAdmin"></div>
                     </section>
+
+                    <section class="table-section rf-main" data-panel-tecnicos="pendientes" hidden>
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-user-clock"></i> Pendientes de asignar <small id="pendientesResumen" class="rf-header-note"></small>
+                                <i class="fa-solid fa-circle-info rf-help" title="Equipos activos sin técnico: recién registrados sin asignar, o cuyo técnico fue eliminado o desactivado. Al asignarlos desaparecen de esta lista."></i>
+                            </h3>
+                        </div>
+                        <div class="filter-row rf-section-filters">
+                            <div class="filter-field filter-grow">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="pendBuscar" placeholder="Folio, equipo o cliente..." aria-label="Buscar pendientes">
+                            </div>
+                            <select id="pendMotivo" class="admin-filter" aria-label="Motivo">
+                                <option value="">Todos los motivos</option>
+                                <option value="sin">Sin técnico</option>
+                                <option value="eliminado">Técnico eliminado</option>
+                                <option value="inactivo">Técnico desactivado</option>
+                            </select>
+                            <select id="pendCita" class="admin-filter" aria-label="Cita">
+                                <option value="">Cualquier cita</option>
+                                <option value="hoy">Cita hoy</option>
+                                <option value="semana">Próximos 7 días</option>
+                                <option value="vencidas">Cita vencida</option>
+                                <option value="sin">Sin cita</option>
+                            </select>
+                            <select id="pendPrioridad" class="admin-filter" aria-label="Prioridad">
+                                <option value="">Toda prioridad</option>
+                                <option value="urgente">Urgente</option>
+                                <option value="normal">Normal</option>
+                            </select>
+                            <select id="pendOrden" class="admin-filter" aria-label="Ordenar">
+                                <option value="cita">Ordenar: cita más próxima</option>
+                                <option value="urgentes">Ordenar: urgentes primero</option>
+                                <option value="antiguas">Ordenar: más antiguas</option>
+                            </select>
+                            <button type="button" class="btn-secondary" id="btnLimpiarPendientes" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Folio</th>
+                                        <th>Equipo</th>
+                                        <th>Motivo</th>
+                                        <th>Cita</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaPendientesAdmin"></tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorPendientesAdmin"></div>
+                    </section>
                     <div class="rf-rail">
                         <div class="rf-rail-actions">
                             <button type="button" class="btn-primary" onclick="window.location.href='index.html'"><i class="fa-solid fa-user-plus"></i> Registrar técnico</button>
@@ -654,6 +708,10 @@
                             <div id="opcionesReportePersonalAdmin" class="report-option-actions" data-panel-tecnicos="personal">
                                 <button type="button" class="btn-secondary" id="btnExportarPersonalAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
                                 <button type="button" class="btn-secondary" id="btnImprimirPersonalAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                            </div>
+                            <div id="opcionesReportePendientesAdmin" class="report-option-actions" data-panel-tecnicos="pendientes" hidden>
+                                <button type="button" class="btn-secondary" id="btnExportarPendientesAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                                <button type="button" class="btn-secondary" id="btnImprimirPendientesAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                             </div>
                             <div id="opcionesReporteCargaAdmin" class="report-option-actions" data-panel-tecnicos="carga" hidden>
                                 <button type="button" class="btn-secondary" id="btnExportarCargaAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
@@ -915,7 +973,6 @@
                             <option value="con">Con existencias</option>
                             <option value="bajo">Con piezas en stock bajo</option>
                             <option value="agotado">Con piezas agotadas</option>
-                            <option value="sin">Sin productos</option>
                         </select>                        <select id="provPeriodo" class="admin-filter" aria-label="Alta de productos">
                             <option value="todo">Alta de productos: todo</option>
                             <option value="hoy">Alta: hoy</option>
@@ -1627,9 +1684,11 @@
 
     <!-- Scripts y Conexión con Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261209221516"></script>
-    <script src="reportes.js?v=20261209221516"></script>
-    <script src="dashboard.js?v=20261209221516"></script>
-    <script src="dashboard-extra.js?v=20261209221516"></script>
+    <script src="script.js?v=20261210001539"></script>
+    <script src="reportes.js?v=20261210001539"></script>
+    <script src="rf-confirmar.js?v=20261210001539"></script>
+    <script src="rf-asignar-cita.js?v=20261210001539"></script>
+    <script src="dashboard.js?v=20261210001539"></script>
+    <script src="dashboard-extra.js?v=20261210001539"></script>
 </body>
 </html>
