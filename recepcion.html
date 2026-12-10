@@ -1478,12 +1478,6 @@
 @media (max-width: 900px) { .recep-cobro-grid { grid-template-columns: 1fr 1fr !important; } .recep-form-acciones { grid-column: 1 / -1; } }
 /* Estados de órdenes (catálogo) */
 .nav-tab-config { margin-left: auto; }
-.modal-estados-box { max-width: 620px; }
-.estados-ayuda { margin: 0 0 10px; color: #64748b; font-size: .76rem; }
-.estados-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; }
-.estados-mensaje { display: block; min-height: 16px; margin: 6px 0; color: #1d4ed8; font-size: .74rem; }
-.estados-tabla { width: 100%; }
-.estados-tabla td, .estados-tabla th { padding: 8px 10px; }
 .agenda-horas-libres { grid-template-columns: 150px 150px minmax(0, 1fr) !important; align-items: end; }
 .agenda-horas-libres .agenda-picker-summary { display: block; padding-bottom: 9px; }
 .agenda-picker-error { color: #b91c1c !important; font-weight: 600; }
@@ -1576,7 +1570,7 @@
     .recep-form-compacto .section-title { margin: 4px 0 2px; }
     body:has(#tab-recepcion.active) footer { padding-top: 4px !important; padding-bottom: 4px !important; }
 }</style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261210001539">
+<link rel="stylesheet" href="rf-topbar.css?v=20261210010445">
 </head>
 <body>
 
@@ -1616,8 +1610,8 @@
         <button type="button" class="nav-tab-btn" data-tab="tab-caja" onclick="cambiarPestanaRecepcion('tab-caja')">
             <i class="fa-solid fa-chart-line"></i> Ventas
         </button>
-        <button type="button" class="nav-tab-btn nav-tab-config" id="btnEstadosOrdenRecep" title="Agregar o consultar los estados de las órdenes">
-            <i class="fa-solid fa-list-check"></i> Estados de órdenes
+        <button type="button" class="nav-tab-btn nav-tab-config" id="btnSolicitudesTaller" title="Piezas que piden los técnicos">
+            <i class="fa-solid fa-screwdriver-wrench"></i> Solicitudes <span class="rft-cuenta" id="badgeSolicitudesTaller" hidden>0</span>
         </button>
     </nav>
 
@@ -2146,37 +2140,6 @@
         <p>Desarrollado por <strong>Digital Processes S.A. de C.V.</strong> | RepairFlow v1.0</p>
     </footer>
 
-    <div id="modalEstadosOrdenRecep" class="modal-backdrop-custom">
-        <div class="modal-abono-box modal-estados-box">
-            <div class="modal-abono-header">
-                <div>
-                    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;">Catálogo</div>
-                    <div style="font-size:1.02rem;font-weight:800;">Estados de órdenes</div>
-                </div>
-                <button type="button" class="modal-abono-close" data-cerrar-estados aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="modal-abono-body">
-                <p class="estados-ayuda">Recepción actualiza el estado de cada orden; el técnico solo lo consulta. Los estados nuevos aparecen en los filtros y al cambiar el estatus.</p>
-                <form id="formAgregarEstadoOrden" class="estados-form">
-                    <input type="text" id="nuevoEstadoOrden" class="form-control-custom" maxlength="40" placeholder="Ej. Esperando refacción" required>
-                    <select id="grupoNuevoEstadoOrden" class="form-control-custom" aria-label="Tipo de estado">
-                        <option value="proceso">En proceso</option>
-                        <option value="listo">Listo para entrega</option>
-                        <option value="entregado">Entregado / cobrado</option>
-                        <option value="cancelado">Cancelado</option>
-                        <option value="resguardo">Resguardo</option>
-                    </select>
-                    <button type="submit" class="btn-custom-primary"><i class="fa-solid fa-plus"></i> Agregar</button>
-                </form>
-                <small id="estadoOrdenMensaje" class="estados-mensaje"></small>
-                <table class="table-custom estados-tabla">
-                    <thead><tr><th>Estado</th><th>Grupo</th><th>Uso</th></tr></thead>
-                    <tbody id="tablaEstadosOrdenRecep"></tbody>
-                </table>
-                <div id="paginadorEstadosOrdenRecep" class="preview-pagination"></div>
-            </div>
-        </div>
-    </div>
     <div id="modalAgendaRecepcion" class="modal-backdrop-custom">
         <div class="modal-abono-box modal-agenda-box">
             <div class="modal-abono-header">
@@ -2457,9 +2420,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="script.js?v=20261210001539"></script>
-    <script src="reportes.js?v=20261210001539"></script>
-    <script src="recepcion.js?v=20261210001539"></script>
+    <script src="script.js?v=20261210010445"></script>
+    <script src="reportes.js?v=20261210010445"></script>
+    <script src="rf-taller.js?v=20261210010445"></script>
+    <script src="recepcion.js?v=20261210010445"></script>
     <script>
         function cambiarPestanaRecepcion(idPestana) {
             document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));

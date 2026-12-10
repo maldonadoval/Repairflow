@@ -218,7 +218,8 @@
         return '<span class="badge-inactivo">Normal</span>';
     }
 
-    function badgeEstatus(estatus) {
+    function badgeEstatus(estatus, orden) {
+        if (orden && window.repairflowOrdenVencida?.(orden)) return window.repairflowChipVencida(orden);
         const est = normalizar(estatus);
         const esFinal = typeof window.repairflowEstadoFinalizado === 'function'
             ? window.repairflowEstadoFinalizado(estatus)
@@ -1089,7 +1090,7 @@
                         <td><span class="folio-chip">#${esc(orden.folio)}</span></td>
                         <td>${esc([orden.tipo_dispositivo, orden.equipo, orden.falla || orden.diagnostico].filter(Boolean).join(' • '))}</td>
                         <td>${esc(orden.tecnico || 'Sin asignar')}</td>
-                        <td>${badgeEstatus(orden.estatus)}</td>
+                        <td>${badgeEstatus(orden.estatus, orden)}</td>
                         <td class="mono-text" style="text-align:right;">${dinero(orden.costo)}</td>
                         <td class="mono-text" style="text-align:right;color:#1d4ed8;">${dinero(cobradoOrden(orden))}</td>
                         <td class="mono-text" style="text-align:right;color:${saldoOrden(orden) > 0 ? '#d97706' : '#1d4ed8'};">${dinero(saldoOrden(orden))}</td>
@@ -1827,7 +1828,7 @@
             return `<tr class="order-summary-row">
                 <td><small>${mostrarFecha(fechaRegistroOrden(orden))}</small> <span class="folio-chip">#${esc(orden.folio)}</span></td>
                 <td><strong>${esc(orden.cliente_nombre || 'Cliente')}</strong><small class="table-secondary-line">${esc(equipo || 'Equipo sin detalle')}</small></td>
-                <td>${badgeEstatus(orden.estatus)}</td>
+                <td>${badgeEstatus(orden.estatus, orden)}</td>
                 <td class="mono-text report-cobrado">${dinero(cobradoOrden(orden))}</td>
                 <td><button type="button" class="btn-expand-row" aria-expanded="false"><i class="fa-solid fa-chevron-down"></i><span class="expand-label">Detalles</span></button></td>
             </tr>
@@ -2173,7 +2174,7 @@
                 <td><span class="folio-chip">#${esc(orden.folio)}</span></td>
                 <td><strong>${esc(orden.equipo || 'Equipo')}</strong></td>
                 <td>${esc(orden.tecnico || 'Sin asignar')}</td>
-                <td>${badgeEstatus(orden.estatus)}</td>
+                <td>${badgeEstatus(orden.estatus, orden)}</td>
                 <td><button type="button" class="btn-expand-row" data-open-label="Más acciones" data-close-label="Ocultar" aria-expanded="false"><i class="fa-solid fa-chevron-down"></i><span class="expand-label">Más acciones</span></button></td>
             </tr>
             <tr class="order-detail-row" hidden>
@@ -2692,7 +2693,7 @@
                 return `<tr>
                     <td><span class="folio-chip">#${esc(o.folio)}</span>${urgente ? '<small class="carga-urgente">Urgente</small>' : ''}</td>
                     <td><strong>${esc(o.equipo || 'Equipo')}</strong><small class="table-secondary-line">${esc(o.cliente_nombre || 'Cliente')} · ${esc(o.falla || o.diagnostico || 'Sin detalle')}</small></td>
-                    <td>${badgeEstatus(o.estatus)}</td>
+                    <td>${badgeEstatus(o.estatus, o)}</td>
                     <td class="mono-text${vencida ? ' carga-vencida' : ''}">${c ? mostrarFecha(c) : 'Sin cita'}${o.hora_cita ? ` · ${esc(String(o.hora_cita).slice(0, 5))}` : ''}</td>
                 </tr>`;
             }).join('') : '<tr><td colspan="4" class="admin-empty">No hay órdenes con estos filtros.</td></tr>';

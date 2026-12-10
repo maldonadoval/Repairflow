@@ -208,7 +208,7 @@ function inicializarFormularioRecepcion(activateTab) {
                 costo: parseFloat(document.getElementById('costo-estimado').value) || 0,
                 anticipo: parseFloat(document.getElementById('anticipo').value) || 0,
                 tecnico: document.getElementById('tecnico-asignado').value,
-                estatus: 'En Proceso',
+                estatus: 'Recibido',
                 etapa_index: 1,
                 fecha: new Date().toISOString().split('T')[0]
             };

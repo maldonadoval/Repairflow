@@ -674,6 +674,14 @@ function conectarEventos() {
     document.getElementById('tecnico-asignado')?.addEventListener('change', actualizarDisponibilidadTecnicos);
 
     document.getElementById('btnAbrirAgendaRecepcion')?.addEventListener('click', abrirSelectorAgendaRecepcion);
+    document.getElementById('btnSolicitudesTaller')?.addEventListener('click', async () => {
+        if (!window.rfTaller) return;
+        await asegurarOrdenes(true);
+        window.rfTaller.abrirSolicitudes(listaOrdenesRecep, async () => {
+            renderizarTodo();
+            if (typeof cargarStockRecepcion === 'function') await cargarStockRecepcion();
+        });
+    });
     // Abre su propia ventana de búsqueda de entregas (sin cambiar de pestaña)
     document.getElementById('btnBuscarHistorialRecepcion')?.addEventListener('click', abrirBuscarReingresoRecep);
 
@@ -848,7 +856,28 @@ function restaurarValoresFormulario() {
     actualizarDisponibilidadTecnicos();
 }
 
+// Flujo del taller: estados automáticos y solicitudes de piezas (rf-taller.js)
+let autoDiagnosticoEnCursoRecep = false;
+async function actualizarFlujoTallerRecep() {
+    if (!window.rfTaller) return;
+    window.rfTaller.estilos();
+    const badge = document.getElementById('badgeSolicitudesTaller');
+    if (badge) {
+        const n = listaOrdenesRecep.filter(o => normalizarTexto(o.estatus) === normalizarTexto(window.rfTaller.E.ESPERA)).length;
+        badge.textContent = n;
+        badge.hidden = n === 0;
+    }
+    if (autoDiagnosticoEnCursoRecep) return;
+    autoDiagnosticoEnCursoRecep = true;
+    try {
+        if (await window.rfTaller.autoDiagnostico(listaOrdenesRecep)) renderizarTodo();
+    } finally {
+        autoDiagnosticoEnCursoRecep = false;
+    }
+}
+
 function renderizarTodo() {
+    actualizarFlujoTallerRecep();
     const fecha = document.getElementById('calendarioFechaFiltro')?.value || formatearFechaLocalISORecep(new Date());
     renderizarAgendaTecnicos(fecha);
     renderizarControlSaldos();
@@ -2096,7 +2125,7 @@ function renderizarControlSaldos(reiniciarVista = true) {
             <tr class="order-summary-row">
                 <td class="mono-text" style="font-weight:700;color:#059669;">#${escaparHTML(o.folio)}</td>
                 <td><strong>${escaparHTML(o.cliente_nombre || 'Cliente')}</strong><small class="table-secondary-line">${escaparHTML(o.equipo || 'Equipo')}</small></td>
-                <td><span class="${liquidado ? 'badge-success' : 'badge-pending'}">${escaparHTML(o.estatus || 'Recibido')}</span></td>
+                <td>${window.repairflowOrdenVencida?.(o) ? window.repairflowChipVencida(o) : `<span class="${liquidado ? 'badge-success' : 'badge-pending'}">${escaparHTML(o.estatus || 'Recibido')}</span>`}</td>
                 <td class="mono-text" style="font-weight:800;color:${liquidado ? '#16a34a' : '#d97706'};">${formatearMoneda(restante)}</td>
                 <td><button type="button" class="btn-expand-row" data-open-label="Más acciones" data-close-label="Ocultar" aria-expanded="false"><i class="fa-solid fa-chevron-down"></i><span class="expand-label">Más acciones</span></button></td>
             </tr>
@@ -2467,7 +2496,7 @@ window.abrirHistorialCliente = function (claveCodificada) {
                     <td class="mono-text" style="font-weight:700; color:#059669;">#${escaparHTML(o.folio)}</td>
                     <td>${escaparHTML(o.equipo || '')}</td>
                     <td style="max-width:190px;">${escaparHTML(o.falla || o.diagnostico || '')}</td>
-                    <td><span class="badge-pending">${escaparHTML(o.estatus || 'Recibido')}</span></td>
+                    <td>${window.repairflowOrdenVencida?.(o) ? window.repairflowChipVencida(o) : `<span class="badge-pending">${escaparHTML(o.estatus || 'Recibido')}</span>`}</td>
                     <td class="mono-text" style="text-align:right; font-weight:700;">${formatearMoneda(o.costo)}</td>
                 </tr>
             `;
@@ -2976,81 +3005,6 @@ function specVentasRecepcion() {
 function exportarVentasExcel() { generarReporteRecepcion('excel', specVentasRecepcion(), 'cobro(s)'); }
 function imprimirReporteVentas() { generarReporteRecepcion('pdf', specVentasRecepcion()); }
 
-// =========================================================
-// ESTADOS DE ÓRDENES (catálogo, solo en recepción)
-// =========================================================
-const ETIQUETAS_GRUPO_ESTADO_RECEP = {
-    proceso: 'En proceso', listo: 'Listo para entrega', entregado: 'Entregado / cobrado', cancelado: 'Cancelado', resguardo: 'Resguardo'
-};
-let paginaEstadosRecep = 0;
-
-function renderizarEstadosOrdenRecep() {
-    const tbody = document.getElementById('tablaEstadosOrdenRecep');
-    const pager = document.getElementById('paginadorEstadosOrdenRecep');
-    if (!tbody) return;
-    const estados = window.REPAIRFLOW_ESTADOS || [];
-    const porPagina = 6;
-    const paginas = Math.max(1, Math.ceil(estados.length / porPagina));
-    paginaEstadosRecep = Math.min(Math.max(0, paginaEstadosRecep), paginas - 1);
-    const visibles = estados.slice(paginaEstadosRecep * porPagina, paginaEstadosRecep * porPagina + porPagina);
-    tbody.innerHTML = visibles.length ? visibles.map(estado => {
-        const usados = listaOrdenesRecep.filter(o => normalizarTexto(o.estatus) === normalizarTexto(estado.nombre)).length;
-        return `<tr><td><strong>${escaparHTML(estado.nombre)}</strong></td><td>${ETIQUETAS_GRUPO_ESTADO_RECEP[estado.grupo] || 'En proceso'}</td><td class="mono-text">${usados} orden(es)</td></tr>`;
-    }).join('') : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px;">No hay estados configurados.</td></tr>';
-    if (pager) pager.innerHTML = paginas > 1
-        ? `<button type="button" class="pagination-step" data-estados-pag="-1" ${paginaEstadosRecep === 0 ? 'disabled' : ''}>Anterior</button><span>Página ${paginaEstadosRecep + 1} de ${paginas} · ${estados.length} estados</span><button type="button" class="pagination-step" data-estados-pag="1" ${paginaEstadosRecep >= paginas - 1 ? 'disabled' : ''}>Siguiente</button>`
-        : '';
-}
-
-function abrirEstadosOrdenRecep() {
-    paginaEstadosRecep = 0;
-    const mensaje = document.getElementById('estadoOrdenMensaje');
-    if (mensaje) mensaje.textContent = '';
-    renderizarEstadosOrdenRecep();
-    const modal = document.getElementById('modalEstadosOrdenRecep');
-    if (modal) modal.style.display = 'flex';
-}
-
-function cerrarEstadosOrdenRecep() {
-    const modal = document.getElementById('modalEstadosOrdenRecep');
-    if (modal) modal.style.display = 'none';
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('btnEstadosOrdenRecep')?.addEventListener('click', abrirEstadosOrdenRecep);
-    const modal = document.getElementById('modalEstadosOrdenRecep');
-    modal?.addEventListener('click', e => {
-        if (e.target === modal || e.target.closest('[data-cerrar-estados]')) { cerrarEstadosOrdenRecep(); return; }
-        const paso = e.target.closest('[data-estados-pag]');
-        if (paso && !paso.disabled) { paginaEstadosRecep += Number(paso.dataset.estadosPag); renderizarEstadosOrdenRecep(); }
-    });
-    document.getElementById('formAgregarEstadoOrden')?.addEventListener('submit', async evento => {
-        evento.preventDefault();
-        const input = document.getElementById('nuevoEstadoOrden');
-        const grupo = document.getElementById('grupoNuevoEstadoOrden')?.value || 'proceso';
-        const nombre = String(input?.value || '').trim().replace(/\s+/g, ' ');
-        const mensaje = document.getElementById('estadoOrdenMensaje');
-        if (!nombre) return;
-        if ((window.REPAIRFLOW_ESTADOS || []).some(estado => normalizarTexto(estado.nombre) === normalizarTexto(nombre))) {
-            if (mensaje) mensaje.textContent = 'Ese estado ya existe.';
-            return;
-        }
-        if (typeof supabaseClient === 'undefined') return;
-        const orden = Math.max(0, ...(window.REPAIRFLOW_ESTADOS || []).map(estado => Number(estado.orden) || 0)) + 10;
-        const { error } = await supabaseClient.from('estados_orden').insert([{ nombre, grupo, orden, activo: true }]);
-        if (error) {
-            if (mensaje) mensaje.textContent = 'No se pudo guardar. Ejecuta primero migracion_opcional.sql en Supabase.';
-            console.error('Error al crear el estado:', error);
-            return;
-        }
-        if (input) input.value = '';
-        if (mensaje) mensaje.textContent = `"${nombre}" quedó disponible para recepción y administración.`;
-        if (typeof window.cargarCatalogoEstadosOrden === 'function') await window.cargarCatalogoEstadosOrden();
-        poblarFiltroEstadosVentas();
-        paginaEstadosRecep = Math.ceil((window.REPAIRFLOW_ESTADOS || []).length / 6) - 1;
-        renderizarEstadosOrdenRecep();
-    });
-});
 // =========================================================
 // AGENDA FLEXIBLE: huecos reales, duraciones rápidas, mover citas
 // y sincronización con lo que cambian los ingenieros

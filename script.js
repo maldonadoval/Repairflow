@@ -6,10 +6,9 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 window.REPAIRFLOW_ESTADOS_BASE = [
     { nombre: 'Recibido', grupo: 'proceso', orden: 10 },
-    { nombre: 'En proceso', grupo: 'proceso', orden: 20 },
     { nombre: 'En diagnóstico', grupo: 'proceso', orden: 30 },
+    { nombre: 'Esperando pieza', grupo: 'proceso', orden: 35 },
     { nombre: 'En reparación', grupo: 'proceso', orden: 40 },
-    { nombre: 'En pruebas', grupo: 'proceso', orden: 50 },
     { nombre: 'Listo para entrega', grupo: 'listo', orden: 60 },
     { nombre: 'Entregado', grupo: 'entregado', orden: 70 },
     { nombre: 'Cancelado', grupo: 'cancelado', orden: 80 },
@@ -63,6 +62,21 @@ window.repairflowGrupoEstado = function (nombre) {
     if (buscado.includes('entregado') || buscado.includes('completado')) return 'entregado';
     if (buscado.includes('listo')) return 'listo';
     return 'proceso';
+};
+
+// Vencida: el horario de la cita ya terminó y el equipo sigue en taller (no está listo ni entregado)
+window.repairflowOrdenVencida = function (orden) {
+    if (!orden || !orden.fecha_cita || !orden.hora_cita) return false;
+    if (window.repairflowGrupoEstado(orden.estatus) !== 'proceso') return false;
+    const [h, m] = String(orden.hora_fin || orden.hora_cita).slice(0, 5).split(':').map(Number);
+    const fin = new Date(String(orden.fecha_cita).slice(0, 10) + 'T00:00:00');
+    fin.setHours(h || 0, (m || 0) + (orden.hora_fin ? 0 : 60), 0, 0);
+    return fin < new Date();
+};
+window.repairflowChipVencida = function (orden) {
+    return window.repairflowOrdenVencida(orden)
+        ? '<span class="rf-chip-vencida" title="El horario de la cita ya terminó y el equipo no se ha marcado como listo" style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:.68rem;font-weight:700;white-space:nowrap;vertical-align:middle;"><i class="fa-solid fa-clock"></i> Vencida</span>'
+        : '';
 };
 
 window.repairflowEstadoFinalizado = nombre => ['listo', 'entregado'].includes(window.repairflowGrupoEstado(nombre));

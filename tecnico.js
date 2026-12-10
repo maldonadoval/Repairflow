@@ -25,6 +25,7 @@ const HORARIOS_FIN_TEC = generarHorarios15(9 * 60 + 15, 19 * 60);
 let fechaBaseSemanaTec = new Date();
 let misOrdenesAgenda = [];
 let filtroActualTabla = 'activas';
+let movimientosTec = {};
 let ordenActualTabla = 'prioridad';
 
 function normalizarTexto(texto) {
@@ -137,7 +138,12 @@ function ordenarLista(lista) {
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof window.cargarCatalogoEstadosOrden === 'function') {
     await window.cargarCatalogoEstadosOrden();
-    window.poblarSelectEstadosOrden?.(document.getElementById('filtroEstadoTecnico'), 'Todos los estados');
+    const selectEstadoTec = document.getElementById('filtroEstadoTecnico');
+    window.poblarSelectEstadosOrden?.(selectEstadoTec, 'Todos los estados');
+    // El ingeniero solo ve sus estados: de Recibido a Listo para entrega
+    [...(selectEstadoTec?.options || [])].forEach(opcion => {
+      if (opcion.value && !['proceso', 'listo'].includes(window.repairflowGrupoEstado?.(opcion.value))) opcion.remove();
+    });
   }
   const storedName = localStorage.getItem('userName');
   const userDisplay = document.getElementById('userNameDisplay');
@@ -219,7 +225,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderizarTablaOrdenes();
   });
   ['filtroPrioridadTecnico', 'filtroEstadoTecnico'].forEach(id => {
-    document.getElementById(id)?.addEventListener('change', () => {
+    document.getElementById(id)?.addEventListener('change', evento => {
+      // Al elegir un estado se buscan todas las órdenes (Activas ocultaba las listas y entregadas)
+      if (id === 'filtroEstadoTecnico' && evento.target.value) {
+        filtroActualTabla = 'todas';
+        document.querySelectorAll('.filter-btn[data-filtro]').forEach(btn => btn.classList.toggle('active', btn.dataset.filtro === 'todas'));
+      }
       window.repairflowResetPagina?.('tecnico-ordenes');
       renderizarTablaOrdenes();
     });
@@ -235,6 +246,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.repairflowResetPagina?.('tecnico-ordenes');
     document.querySelectorAll('.filter-btn[data-filtro]').forEach(btn => btn.classList.toggle('active', btn.dataset.filtro === 'activas'));
     renderizarTablaOrdenes();
+  });
+
+  // Pedir pieza / Reparar sin pieza / Terminé
+  document.addEventListener('click', async evento => {
+    const boton = evento.target.closest('[data-rft]');
+    if (!boton || boton.disabled || !window.rfTaller) return;
+    const orden = misOrdenesAgenda.find(o => String(o.folio) === String(boton.dataset.folio));
+    if (!orden) return;
+    boton.disabled = true;
+    try {
+      if (await window.rfTaller.accionTecnico(boton.dataset.rft, orden)) {
+        await cargarMisOrdenes(localStorage.getItem('userName'), { forzar: true });
+      }
+    } catch (error) {
+      alert('No se pudo completar: ' + (error.message || error));
+    } finally {
+      boton.disabled = false;
+    }
   });
 
   await cargarMisOrdenes(storedName);
@@ -269,6 +298,12 @@ async function cargarMisOrdenes(nombreTecnico, opciones = {}) {
     : [];
 
   misOrdenesAgenda = ordenarLista(ordenesFiltradas);
+  if (window.rfTaller) {
+    // Al llegar la hora de la cita el equipo pasa solo a "En diagnóstico"
+    if (await window.rfTaller.autoDiagnostico(misOrdenesAgenda)) misOrdenesAgenda = ordenarLista(misOrdenesAgenda);
+    movimientosTec = await window.rfTaller.ultimosMovimientos(
+      misOrdenesAgenda.filter(o => !esOrdenEntregada(o) && !esOrdenLista(o) && !esOrdenCancelada(o)).map(o => o.folio));
+  }
 
   const activas = misOrdenesAgenda.filter(o => !esOrdenEntregada(o) && !esOrdenLista(o) && !esOrdenCancelada(o));
   const hoyISO = formatearFechaLocalISO(new Date());
@@ -306,6 +341,9 @@ function obtenerBadgeEstatus(orden) {
   } else if (esOrdenCancelada(orden)) {
     etiquetaEstado = 'Cancelado';
     claseEstado = 'status-urgente';
+  } else if (window.repairflowOrdenVencida?.(orden)) {
+    etiquetaEstado = '<i class="fa-solid fa-clock"></i> Vencida';
+    claseEstado = 'status-urgente';
   }
   return `<span class="status-badge ${clasePrioridad}"><i class="fa-solid ${iconoPrioridad}"></i> ${etiquetaPrioridad}</span><span class="status-badge ${claseEstado}" style="margin-left:4px;">${etiquetaEstado}</span>`;
 }
@@ -335,7 +373,9 @@ function renderizarTablaOrdenes() {
     const esEntregado = estatus === 'entregado';
     const prio = normalizarTexto(orden.prioridad || 'normal');
 
-    if (filtroActualTabla === 'activas' && (esListo || esEntregado || esOrdenCancelada(orden))) return false;
+    // Entregadas, canceladas y en resguardo ya no son trabajo del ingeniero
+    if (esEntregado || esOrdenEntregada(orden) || esOrdenCancelada(orden)) return false;
+    if (filtroActualTabla === 'activas' && esListo) return false;
     if (filtroActualTabla === 'listas' && !esListo) return false;
     if (prioridadFiltro && (prioridadFiltro === 'garantia' ? !prio.includes('garantia') && !prio.includes('reingreso') : prio !== prioridadFiltro)) return false;
     if (estadoFiltro) {
@@ -365,6 +405,10 @@ function renderizarTablaOrdenes() {
     return;
   }
 
+  const abiertas = new Set([...tbody.querySelectorAll('tr.order-summary-row')]
+    .filter(fila => fila.nextElementSibling && !fila.nextElementSibling.hidden)
+    .map(fila => fila.dataset.folio));
+
   tbody.innerHTML = pagina.map(orden => {
     const fechaAsignada = orden.fecha_cita || '';
     const fechaIngreso = orden.fecha || orden.created_at || '';
@@ -385,7 +429,7 @@ function renderizarTablaOrdenes() {
     const notaSegura = escaparHTMLTec(orden.notas_tecnicas || '');
 
     return `
-      <tr class="order-summary-row ${claseFila}">
+      <tr class="order-summary-row ${claseFila}" data-folio="${folioSeguro}">
         <td><span class="folio-chip">#${folioSeguro}</span></td>
         <td><strong class="tec-equipo">${equipoSeguro}</strong><small class="tec-falla" title="${fallaSegura}">${fallaSegura}</small></td>
         <td>${badgePrioridadTec(orden)}</td>
@@ -399,6 +443,7 @@ function renderizarTablaOrdenes() {
             <span><b>Fecha de ingreso:</b> ${fechaIngresoTexto}</span>
             <span><b>Horario actual:</b> ${fechaAsignadaTexto}${orden.hora_cita ? ` · ${escaparHTMLTec(orden.hora_cita.slice(0, 5))}–${escaparHTMLTec((orden.hora_fin || sumarMinutos(orden.hora_cita, 60)).slice(0, 5))}` : ''}</span>
           </div>
+          ${window.rfTaller ? window.rfTaller.botonesTecnico(orden, movimientosTec[String(orden.folio)]) : ''}
           <details class="tec-inline-details tec-adjust-details">
             <summary><i class="fa-solid fa-sliders"></i> Realizar ajustes</summary>
             ${editorHorarioTec(orden, true)}
@@ -407,6 +452,20 @@ function renderizarTablaOrdenes() {
       </tr>
     `;
   }).join('');
+
+  // Vuelve a abrir las filas que el técnico tenía abiertas
+  tbody.querySelectorAll('tr.order-summary-row').forEach(fila => {
+    if (!abiertas.has(fila.dataset.folio)) return;
+    const detalle = fila.nextElementSibling;
+    const boton = fila.querySelector('.btn-expand-row');
+    if (!detalle || !boton) return;
+    detalle.hidden = false;
+    boton.setAttribute('aria-expanded', 'true');
+    const icono = boton.querySelector('i');
+    if (icono) icono.className = 'fa-solid fa-chevron-up';
+    const etiqueta = boton.querySelector('.expand-label');
+    if (etiqueta) etiqueta.textContent = boton.dataset.closeLabel || 'Ocultar';
+  });
 }
 
 // ---------- Editor de horario flexible (minuto a minuto) ----------
@@ -721,7 +780,7 @@ function renderizarCalendarioPersonalTecnico() {
     html += `<li class="mi-agenda-item">
       <div class="mi-agenda-hora">${inicio}<small>${fin}</small></div>
       <details class="mi-agenda-cita${urgente ? ' urgente' : ''}${pasada ? ' pasada' : ''}">
-        <summary><strong>#${escaparHTMLTec(orden.folio)} · ${escaparHTMLTec(orden.equipo || 'Equipo')}</strong><em class="mi-agenda-estado">${escaparHTMLTec(orden.estatus || 'Recibido')}</em><small>${escaparHTMLTec(falla)}</small></summary>
+        <summary><strong>#${escaparHTMLTec(orden.folio)} · ${escaparHTMLTec(orden.equipo || 'Equipo')}</strong><em class="mi-agenda-estado">${window.repairflowOrdenVencida?.(orden) ? 'Vencida' : escaparHTMLTec(orden.estatus || 'Recibido')}</em><small>${escaparHTMLTec(falla)}</small></summary>
         <div class="mi-agenda-detalle">
           <div class="mi-agenda-badges">${obtenerBadgeEstatus(orden)}</div>
           <p><b>Falla:</b> ${escaparHTMLTec(falla)}</p>

@@ -962,7 +962,7 @@
     .hero-container .card > .table-container { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
     .tec-orders-table { min-width: 620px; }
 }</style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261210001539">
+<link rel="stylesheet" href="rf-topbar.css?v=20261210010939">
 </head><body>
 
   <header class="rf-topbar">
@@ -990,7 +990,7 @@
       <section class="card tec-ordenes-card">
         <div class="card-header">
           <h2><i class="fa-solid fa-wrench" style="color: #2563eb;"></i> Mis órdenes de trabajo</h2>
-          <span style="font-size:0.68rem; color:#64748b;">Solo puedes ajustar tu horario. El estatus lo controla recepción.</span>
+          <span style="font-size:0.68rem; color:#64748b;">En "Más acciones" pide piezas o marca cuando termines.</span>
         </div>
 
         <div class="toolbar">
@@ -1004,10 +1004,7 @@
           <select id="filtroEstadoTecnico" aria-label="Filtrar por estatus">
             <option value="">Todos los estatus</option>
             <option value="recibido">Recibido</option>
-            <option value="en proceso">En proceso</option>
             <option value="listo">Listo para entrega</option>
-            <option value="entregado">Entregado</option>
-            <option value="cancelado">Cancelado</option>
           </select>
           <select id="ordenarOrdenesTecnico" title="Ordenar por">
             <option value="prioridad">Orden sugerido</option>
@@ -1083,7 +1080,8 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261210001539"></script>
-  <script src="tecnico.js?v=20261210001539"></script>
+  <script src="script.js?v=20261210010939"></script>
+  <script src="rf-taller.js?v=20261210010939"></script>
+  <script src="tecnico.js?v=20261210010939"></script>
 </body>
 </html>
