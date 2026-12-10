@@ -1,0 +1,544 @@
+:root {
+    --primary-teal: #0d9488;
+    --primary-teal-hover: #0f766e;
+    --teal-soft: #f0fdfa;
+    --teal-border: #99f6e4;
+    --navy-dark: #0f172a;
+    --navy-mid: #1e293b;
+    --bg-main: #f4f7f9;
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --border-light: #e2e8f0;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+}
+
+.mono-text {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* =========================================================
+   BARRA SUPERIOR DEL PORTAL DE CLIENTES
+   ========================================================= */
+.topbar-custom {
+    background-color: #ffffff;
+    border-top: 3px solid var(--primary-teal);
+    border-bottom: 1px solid var(--border-light);
+    padding: 7px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+
+.topbar-custom .logo-container img {
+    height: 30px;
+    width: auto;
+    object-fit: contain;
+    display: block;
+}
+
+.btn-portal {
+    background-color: var(--teal-soft);
+    color: var(--primary-teal-hover);
+    border: 1px solid var(--teal-border);
+    padding: 5px 12px;
+    border-radius: 7px;
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+}
+
+.btn-portal:hover {
+    background-color: var(--primary-teal);
+    border-color: var(--primary-teal);
+    color: #ffffff;
+}
+
+/* =========================================================
+   CONTENEDOR PRINCIPAL FULL-WIDTH COMPACTO
+   ========================================================= */
+.hero-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 13px 18px 18px;
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 15px;
+    align-items: start;
+    flex: 1;
+}
+
+.info-section {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+/* Tarjetas base uniformes */
+.card-custom {
+    background: #ffffff;
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    padding: 13px 16px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.badge-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background-color: var(--teal-soft);
+    color: var(--primary-teal-hover);
+    border: 1px solid var(--teal-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.info-header h1 {
+    font-size: 1.24rem;
+    font-weight: 800;
+    color: var(--navy-dark);
+    letter-spacing: -0.02em;
+    margin-bottom: 2px;
+}
+
+.tagline {
+    font-size: 0.73rem;
+    color: var(--primary-teal);
+    font-style: italic;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.description {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+.section-title {
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--primary-teal);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 9px;
+}
+
+.section-title i {
+    color: var(--primary-teal);
+}
+
+/* =========================================================
+   PASOS PARA CONSULTAR (3 BLOQUES EN FILA HORIZONTAL COMPACTOS)
+   ========================================================= */
+.steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.step-item {
+    background: #f8fafc;
+    border: 1px solid #edf2f7;
+    border-radius: 9px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.step-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--teal-border);
+}
+
+.step-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background-color: var(--primary-teal);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+}
+
+.step-text h4 {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--navy-dark);
+    margin-bottom: 2px;
+}
+
+.step-text p {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+/* =========================================================
+   PREGUNTAS FRECUENTES (ACORDEÓN COMPACTO CON + / -)
+   ========================================================= */
+.faq-accordion {
+    border-bottom: 1px solid #f1f5f9;
+    padding: 0;
+}
+
+.faq-accordion:last-child {
+    border-bottom: none;
+}
+
+.faq-question {
+    padding: 6px 2px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--navy-dark);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    transition: color 0.15s ease;
+}
+
+.faq-question:hover {
+    color: var(--primary-teal);
+}
+
+.faq-question::-webkit-details-marker {
+    display: none;
+}
+
+.faq-question::after {
+    content: '+';
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--primary-teal);
+    line-height: 1;
+}
+
+.faq-accordion[open] .faq-question::after {
+    content: '−';
+}
+
+.faq-answer {
+    padding: 0 2px 7px 2px;
+    font-size: 0.71rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+/* =========================================================
+   COLUMNA DERECHA: BUSCADOR DE FOLIO Y RESULTADOS
+   ========================================================= */
+.search-card {
+    background: #ffffff;
+    border: 1px solid var(--border-light);
+    border-top: 3px solid var(--primary-teal);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    position: sticky;
+    top: 58px;
+}
+
+.search-card h2 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--navy-dark);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+}
+
+.search-sub {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 9px;
+}
+
+.input-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.input-box i {
+    position: absolute;
+    left: 11px;
+    color: var(--primary-teal);
+    font-size: 0.78rem;
+}
+
+.input-box input {
+    width: 100%;
+    padding: 7px 10px 7px 28px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--navy-dark);
+    background: #f8fafc;
+    transition: all 0.18s ease;
+}
+
+.input-box input:focus {
+    outline: none;
+    background: #ffffff;
+    border-color: var(--primary-teal);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.btn-search {
+    background: linear-gradient(135deg, var(--primary-teal) 0%, var(--primary-teal-hover) 100%);
+    color: #ffffff;
+    border: none;
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.22);
+    transition: all 0.18s ease;
+}
+
+.btn-search:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(13, 148, 136, 0.3);
+}
+
+.btn-clear {
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    padding: 7px 11px;
+    border-radius: 7px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+}
+
+.btn-clear:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: var(--navy-dark);
+}
+
+/* =========================================================
+   CAJA DE RESULTADO Y TABLA DE PROGRESO
+   ========================================================= */
+.status-result {
+    display: none;
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--border-light);
+    animation: fadeIn 0.25s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+    border: 1px solid var(--border-light);
+    padding: 7px 10px;
+    border-radius: 7px;
+    margin-bottom: 8px;
+}
+
+.folio-result-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--navy-dark);
+}
+
+.status-badge {
+    background-color: var(--teal-soft);
+    color: var(--primary-teal-hover);
+    border: 1px solid var(--teal-border);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+}
+
+.result-item {
+    background: #f8fafc;
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+
+.result-item strong {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--navy-dark);
+    margin-top: 1px;
+}
+
+.table-custom {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--border-light);
+    border-radius: 7px;
+    overflow: hidden;
+    font-size: 0.7rem;
+}
+
+.table-custom th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.63rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 700;
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-light);
+}
+
+/* =========================================================
+   BLOQUE DE SOPORTE CENTRADO EN MENTA SUAVE
+   ========================================================= */
+.support-card {
+    margin-top: 11px;
+    background-color: var(--teal-soft);
+    border: 1px solid #ccfbf1;
+    border-radius: 9px;
+    padding: 10px 12px;
+    text-align: center;
+}
+
+.support-card h4 {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--navy-dark);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+.support-detail {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 3px;
+}
+
+.support-detail a {
+    color: var(--primary-teal);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.support-detail a:hover {
+    text-decoration: underline;
+}
+
+footer {
+    background: #ffffff;
+    border-top: 1px solid var(--border-light);
+    text-align: center;
+    padding: 8px 14px;
+    font-size: 0.69rem;
+    color: #64748b;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+@media (max-width: 920px) {
+    .hero-container {
+        grid-template-columns: 1fr;
+    }
+
+    .search-card {
+        position: static;
+    }
+
+    .steps-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .topbar-custom {
+        padding: 7px 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .topbar-custom .logo-container span {
+        display: none;
+    }
+
+    .result-grid {
+        grid-template-columns: 1fr;
+    }
+}

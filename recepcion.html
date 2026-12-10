@@ -1,0 +1,2442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RepairFlow - Recepción y Ventas</title>
+
+    <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --rec-primary: #2563eb;
+            --rec-primary-hover: #1d4ed8;
+            --rec-accent: #0284c7;
+            --rec-soft: #eff6ff;
+            --rec-border: #bfdbfe;
+            --bg-main: #f1f5f9;
+            --text-dark: #0f172a;
+            --text-muted: #475569;
+            --border-light: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            font-size: 14px;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .mono-text { font-family: 'JetBrains Mono', monospace; }
+
+        .topbar-custom {
+            background: #ffffff;
+            border-top: 3px solid var(--rec-primary);
+            border-bottom: 1px solid var(--border-light);
+            padding: 9px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .user-badge-custom {
+            background: var(--rec-soft);
+            color: #065f46;
+            border: 1px solid var(--rec-border);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 5px 13px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-logout-custom {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 6px 13px;
+            border-radius: 7px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-logout-custom:hover { background: #dc2626; color: #ffffff; }
+
+        /* ===== NAVEGACIÓN SUPERIOR (NO LATERAL) ===== */
+        .topnav {
+            width: 100%;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border-light);
+            padding: 0 22px;
+            position: sticky;
+            top: 56px;
+            z-index: 90;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            overflow-x: auto;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        }
+
+        .nav-tab-btn {
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            border-radius: 0;
+            padding: 11px 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.79rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.16s ease;
+            white-space: nowrap;
+        }
+
+        .nav-tab-btn:hover { background: #f8fafc; color: var(--text-dark); }
+
+        .nav-tab-btn.active {
+            background: var(--rec-soft);
+            color: #065f46;
+            border-bottom-color: var(--rec-primary);
+            font-weight: 700;
+        }
+
+        .nav-tab-btn i { font-size: 0.9rem; color: #64748b; }
+        .nav-tab-btn.active i { color: var(--rec-primary); }
+
+        .nav-pill-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.67rem;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .nav-tab-btn.active .nav-pill-count { background: var(--rec-primary); color: #ffffff; }
+
+        .content-area { flex: 1; padding: 16px 22px 26px; min-width: 0; }
+
+        .tab-panel { display: none; animation: fadeInTab 0.18s ease; }
+        .tab-panel.active { display: block; }
+
+        @keyframes fadeInTab {
+            from { opacity: 0; transform: translateY(3px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-custom {
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-custom::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 3.5px;
+            background: linear-gradient(90deg, var(--rec-primary), var(--rec-accent));
+        }
+
+        .card-header-custom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            padding-bottom: 11px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 14px;
+            letter-spacing: -0.01em;
+        }
+
+        .header-title-group { display: flex; align-items: center; gap: 9px; }
+
+        .section-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--rec-primary);
+            margin-bottom: 9px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .saldos-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .saldo-kpi-card {
+            background: #f8fafc;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            padding: 11px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .saldo-kpi-card span {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #64748b;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .saldo-kpi-card strong {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.15rem;
+            font-weight: 800;
+        }
+
+        .form-group-custom { margin-bottom: 10px; }
+
+        .form-group-custom label {
+            display: block;
+            font-size: 0.77rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .form-control-custom {
+            width: 100%;
+            padding: 8px 10px;
+            font-size: 0.82rem;
+            color: #1e293b;
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            transition: all 0.15s ease-in-out;
+        }
+
+        .form-control-custom:focus {
+            outline: none;
+            background-color: #ffffff;
+            border-color: var(--rec-primary);
+            box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+        }
+
+        .btn-custom-primary {
+            background-color: var(--rec-primary);
+            color: #ffffff;
+            border: none;
+            font-size: 0.81rem;
+            font-weight: 600;
+            padding: 8px 15px;
+            border-radius: 7px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22);
+            transition: all 0.18s ease;
+        }
+
+        .btn-custom-primary:hover { background-color: var(--rec-primary-hover); transform: translateY(-1px); }
+
+        .btn-custom-secondary {
+            background-color: #f8fafc;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 7px 12px;
+            border-radius: 7px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-custom-secondary:hover { background-color: var(--rec-soft); border-color: var(--rec-border); color: var(--rec-primary); }
+
+        .btn-whatsapp-mini {
+            background-color: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 5px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+
+        .btn-whatsapp-mini:hover { background-color: #10b981; color: #ffffff; border-color: #10b981; }
+
+        .btn-abandono-mini {
+            background-color: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 5px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+
+        .btn-abandono-mini:hover { background-color: #dc2626; color: #ffffff; }
+
+        .table-custom { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
+
+        .table-custom th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-weight: 700;
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            padding: 9px 10px;
+            border-bottom: 1px solid var(--border-light);
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .table-custom td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+        .table-custom tr:hover td { background-color: #f8fafc; }
+
+        .badge-success {
+            background: var(--rec-soft); color: #047857; border: 1px solid var(--rec-border);
+            font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+        }
+
+        .badge-pending {
+            background: #fef3c7; color: #b45309; border: 1px solid #fde68a;
+            font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+        }
+
+        .badge-danger {
+            background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;
+            font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+        }
+
+        .badge-urgente {
+            background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;
+            font-size: 0.63rem; font-weight: 800; padding: 2px 6px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 3px; text-transform: uppercase;
+        }
+
+        .badge-garantia {
+            background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe;
+            font-size: 0.63rem; font-weight: 800; padding: 2px 6px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 3px; text-transform: uppercase;
+        }
+
+        /* Modales */
+        .modal-backdrop-custom {
+            display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px); align-items: center; justify-content: center;
+            z-index: 2500; padding: 16px; animation: fadeInModal 0.18s ease;
+        }
+
+        @keyframes fadeInModal { from { opacity: 0; } to { opacity: 1; } }
+
+        .modal-abono-box {
+            background: #ffffff; width: 100%; max-width: 460px; border-radius: 16px;
+            border: 1px solid var(--border-light); box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+            overflow: hidden; animation: popUpModal 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes popUpModal {
+            from { opacity: 0; transform: translateY(12px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .modal-abono-header {
+            background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff;
+            padding: 15px 18px; display: flex; align-items: center; justify-content: space-between;
+        }
+
+        .modal-abono-close {
+            background: rgba(255,255,255,0.16); border: none; color: #ffffff;
+            width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .modal-abono-close:hover { background: rgba(255,255,255,0.28); }
+        .modal-abono-body { padding: 16px 18px; }
+
+        .abono-summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+
+        .abono-summary-item {
+            background: #f8fafc; border: 1px solid var(--border-light);
+            border-radius: 10px; padding: 8px 9px; text-align: center;
+        }
+
+        .abono-summary-item span {
+            display: block; font-size: 0.65rem; font-weight: 700;
+            text-transform: uppercase; color: #64748b; margin-bottom: 2px;
+        }
+
+        .abono-summary-item strong { font-family: 'JetBrains Mono', monospace; font-size: 0.94rem; font-weight: 800; }
+
+        .quick-amount-chips { display: flex; gap: 8px; margin-bottom: 11px; }
+
+        .chip-monto-btn {
+            flex: 1; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;
+            border-radius: 8px; padding: 7px 9px; font-size: 0.73rem; font-weight: 700; cursor: pointer;
+        }
+
+        .chip-monto-btn:hover { background: #059669; color: #ffffff; border-color: #059669; }
+
+        .input-monto-hero-wrap { position: relative; margin-bottom: 11px; }
+
+        .input-monto-hero-wrap .currency-prefix {
+            position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+            font-family: 'JetBrains Mono', monospace; font-size: 1.2rem; font-weight: 800; color: #059669;
+        }
+
+        .input-monto-hero {
+            width: 100%; padding: 10px 13px 10px 32px;
+            font-family: 'JetBrains Mono', monospace; font-size: 1.3rem; font-weight: 800;
+            color: #0f172a; background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 10px;
+        }
+
+        .input-monto-hero:focus {
+            outline: none; background: #ffffff; border-color: #059669;
+            box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.14);
+        }
+
+        .metodo-pills-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 13px; }
+
+        .metodo-pill-btn {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 8px 6px; font-size: 0.74rem; font-weight: 600; color: #475569;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+
+        .metodo-pill-btn.selected {
+            background: #ecfdf5; border-color: #059669; color: #065f46; font-weight: 700;
+            box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.12);
+        }
+
+        .preview-saldo-box {
+            background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px;
+            padding: 9px 13px; display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 14px; font-size: 0.79rem;
+        }
+
+        .toast-notification {
+            position: fixed; bottom: 22px; right: 22px; background: #1e3a8a; color: #ffffff;
+            border-left: 5px solid #60a5fa; border-radius: 12px; padding: 13px 17px;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25); display: none;
+            align-items: flex-start; gap: 12px; z-index: 3000; max-width: 360px;
+            animation: slideInToast 0.25s ease;
+        }
+
+        @keyframes slideInToast {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .calendar-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; text-align: center; }
+
+        .calendar-table th {
+            background-color: #f8fafc; color: #334155; font-weight: 700; font-size: 0.72rem;
+            padding: 8px; border: 1px solid var(--border-light);
+        }
+
+        .calendar-table td { padding: 7px; border: 1px solid var(--border-light); vertical-align: middle; }
+
+        .slot-disponible { background-color: #ecfdf5; color: #047857; cursor: pointer; font-weight: 700; font-size: 0.73rem; }
+        .slot-disponible:hover { background-color: #d1fae5; }
+        .slot-ocupado { background-color: #fef2f2; color: #991b1b; font-size: 0.72rem; }
+
+        .toolbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .form-group-custom > input:not([type="hidden"]),
+        .form-group-custom > select,
+        .form-group-custom > textarea {
+            max-width: 380px;
+        }
+        .form-group-custom > textarea { max-width: 460px; }
+        .form-group-custom:has(#metodo-pago) > .form-control-custom { max-width: none; }
+        .agenda-picker-button { width:100%; margin-top:6px; }
+        .agenda-picker-summary { display:block; min-height:1em; margin-top:5px; color:#64748b; font-size:.68rem; }
+        .agenda-slot-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; max-height:260px; overflow:auto; padding:2px; }
+        .agenda-slot { border:1px solid #bfdbfe; border-radius:7px; background:#eff6ff; color:#1e40af; padding:7px 4px; font-size:.72rem; font-weight:700; cursor:pointer; }
+        .agenda-slot:hover, .agenda-slot.selected { background:#2563eb; border-color:#2563eb; color:#fff; }
+        .agenda-slot:disabled { background:#f1f5f9; border-color:#e2e8f0; color:#94a3b8; cursor:not-allowed; text-decoration:line-through; }
+        .agenda-picker-controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; margin:12px 0; }
+        .modal-agenda-box { max-width:720px; }
+        .modal-agenda-box .modal-abono-header { background:linear-gradient(135deg,#1e40af,#2563eb); }
+        .table-custom th, .table-custom td { white-space:normal; }
+        .table-custom.table-cards:has(#tablaControlSaldos) { max-width:980px; margin:0 auto; }
+        .table-custom.table-cards:has(#tablaClientes) { max-width:920px; margin:0 auto; }
+        .nav-tab-btn.active { color:#1e40af; background:#eff6ff; border-bottom-color:#2563eb; }
+        .nav-tab-btn.active i, .section-title { color:#2563eb !important; }
+        .btn-expand-row { border-color:#bfdbfe; color:#1d4ed8; }
+        .btn-expand-row:hover { background:#eff6ff; }
+        [style*="#059669"], [style*="#047857"], [style*="#065f46"] { color:#1d4ed8 !important; }
+        [style*="#ecfdf5"] { background-color:#eff6ff !important; }
+        [style*="#a7f3d0"] { border-color:#bfdbfe !important; }
+        .badge-success { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
+        .chip-monto-btn:hover { background:#2563eb; border-color:#2563eb; }
+        .table-custom:has(#tablaStockRecepcion) { max-width:980px; margin:0 auto; }
+        @media (max-width:980px) {
+            #form-nueva-recepcion > div:nth-child(1) { grid-template-columns:1fr !important; }
+            #form-nueva-recepcion > div:nth-child(2) > div:nth-child(2) { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+        }
+        @media (max-width:600px) {
+            #form-nueva-recepcion > div:nth-child(2) > div:nth-child(2) { grid-template-columns:1fr !important; }
+        }
+        @media (max-width:760px) {
+            .agenda-slot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+            .agenda-picker-controls { grid-template-columns:1fr; }
+        }
+        .preview-pagination {
+            display: flex; justify-content: center; align-items: center; gap: 10px;
+            flex-wrap: wrap; padding-top: 12px; color: #64748b; font-size: .72rem;
+        }
+        .preview-pagination > div { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+        .preview-pagination > div span { white-space:nowrap; }
+        .pagination-step { border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:#334155; padding:7px 11px; font-size:.72rem; font-weight:700; cursor:pointer; }
+        .pagination-step:disabled { opacity:.45; cursor:not-allowed; }
+        .agenda-summary-compact { display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding:9px 11px; margin-bottom:12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; color:#475569; font-size:.78rem; }
+        .agenda-summary-compact strong { color:#0f172a; }
+        .agenda-summary-compact span { color:#64748b; }
+        .agenda-empty-preview { color:#64748b; text-align:center; padding:16px !important; }
+        .agenda-time-cell { white-space:nowrap; font-family:'JetBrains Mono',monospace; font-weight:700; }
+        .agenda-cita-detalle summary { cursor:pointer; color:#047857; font-size:.72rem; font-weight:700; }
+        .agenda-cita-detalle div { padding:7px 0 2px; color:#475569; font-size:.75rem; line-height:1.45; }
+        .agenda-horas-libres { margin-top:12px; border-top:1px solid #f1f5f9; padding-top:10px; }
+        .agenda-horas-libres summary { cursor:pointer; color:#047857; font-size:.78rem; font-weight:700; }
+        .agenda-horas-grid { display:flex; flex-wrap:wrap; gap:6px; padding-top:10px; }
+        .btn-hora-libre { border:1px solid #a7f3d0; border-radius:6px; background:#ecfdf5; color:#047857; padding:6px 9px; font-size:.72rem; font-weight:700; cursor:pointer; }
+        .btn-hora-libre:hover { background:#059669; color:#fff; }
+        .order-detail-row[hidden] { display: none !important; }
+        .order-detail-row > td { background: #f8fafc; padding: 12px 14px !important; }
+        .order-detail-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 7px 14px; color: #475569; font-size: .76rem; }
+        .table-secondary-line { display:block; max-width:360px; margin-top:3px; color:#64748b; font-size:.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .order-detail-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+        .btn-expand-row { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid #a7f3d0; border-radius: 6px; background: #fff; color: #047857; font-size: .72rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+
+        .toolbar-row input, .toolbar-row select {
+            padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 7px;
+            font-size: 0.8rem; background: #f8fafc; color: #1e293b; outline: none;
+        }
+
+        .toolbar-row input:focus, .toolbar-row select:focus { border-color: var(--rec-primary); background: #ffffff; }
+
+        footer {
+            width: 100%; background: #ffffff; border-top: 1px solid var(--border-light);
+            padding: 10px 22px; text-align: center; font-size: 0.74rem; color: #64748b;
+        }
+
+        @media (max-width: 900px) {
+            .topnav { padding: 0 10px; }
+            .content-area { padding: 12px; }
+            .saldos-kpi-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Impresión de ticket térmico 80mm */
+        @media print {
+            @page { size: 80mm auto; margin: 2mm 3mm; }
+
+            header, .topnav, .content-area, footer,
+            #modalAbonoCaja, #modalAbandonoCaja, #modalHistorialCliente, #toastRecepcion { display: none !important; }
+
+            body { background: #ffffff !important; color: #000000 !important; margin: 0 !important; padding: 0 !important; min-height: auto !important; }
+
+            #modalTicket, #modalStockBajo {
+                position: static !important; width: 100% !important; height: auto !important;
+                background: transparent !important; display: block !important; padding: 0 !important; margin: 0 !important;
+            }
+
+            #contenidoTicket, #contenidoStockBajo {
+                width: 72mm !important; max-width: 72mm !important; margin: 0 auto !important;
+                padding: 2mm 0 !important; box-shadow: none !important; border: none !important;
+                border-radius: 0 !important; color: #000000 !important; font-size: 11px !important;
+            }
+
+            #contenidoTicket *, #contenidoStockBajo * { color: #000000 !important; background: transparent !important; }
+
+            #ticketFolio { border: 1.5px solid #000000 !important; background: transparent !important; font-size: 18px !important; padding: 3px !important; }
+
+            #contenidoTicket button, #contenidoStockBajo button, .no-print { display: none !important; }
+        }
+
+        /* =========================================================
+           AJUSTE DE ORGANIZACIÓN VISUAL (sin cambiar funciones)
+           ========================================================= */
+        body { background: #f4f6fa; }
+
+        .content-area { padding: 18px 24px 32px; max-width: 1500px; width: 100%; margin: 0 auto; }
+
+        .card-custom {
+            border-radius: 10px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            padding: 16px 18px;
+        }
+
+        .card-custom::before { display: none; }
+
+        .card-header-custom {
+            font-size: 0.95rem;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: 0.67rem;
+            letter-spacing: 0.06em;
+        }
+
+        .table-custom th {
+            padding: 9px 12px;
+            font-size: 0.64rem;
+            letter-spacing: 0.05em;
+        }
+
+        .table-custom td {
+            padding: 10px 12px;
+            font-size: 0.78rem;
+        }
+
+        .table-custom tr:last-child td { border-bottom: none; }
+
+        .toolbar-row input,
+        .toolbar-row select {
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 0.79rem;
+        }
+
+        .btn-custom-primary,
+        .btn-custom-secondary {
+            border-radius: 8px;
+        }
+
+        .saldos-kpi-grid { gap: 10px; }
+
+        .saldo-kpi-card {
+            border-radius: 9px;
+            padding: 10px 13px;
+        }
+
+        @media (max-width: 900px) {
+            .content-area { padding: 12px; }
+        }
+
+        /* =========================================================
+           LISTAS OPERATIVAS EN TARJETAS
+           Presentación únicamente: conserva table/tr/td y todos los IDs.
+           ========================================================= */
+        div:has(> .table-custom.table-cards) {
+            overflow: visible !important;
+            border: none !important;
+            border-radius: 0 !important;
+        }
+
+        .table-custom.table-cards {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .table-custom.table-cards thead { display: none; }
+
+        .table-custom.table-cards tbody {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 12px;
+            padding: 0;
+            min-width: 0;
+        }
+
+        .table-custom.table-cards tr {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 5px 12px;
+            align-items: center;
+            align-content: start;
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            padding: 14px 16px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .table-custom.table-cards tr:hover {
+            background: #ffffff;
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+        }
+
+        .table-custom.table-cards td {
+            display: block;
+            width: auto;
+            min-width: 0;
+            padding: 0;
+            border: none;
+            font-size: 0.78rem;
+            line-height: 1.4;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            background: transparent;
+        }
+
+        .table-custom.table-cards tr:hover td { background: transparent; }
+        .table-custom.table-cards tr:last-child td { border-bottom: none; }
+
+        .table-custom.table-cards td[colspan] {
+            grid-column: 1 / -1;
+            text-align: center !important;
+            color: #64748b;
+            padding: 22px 0;
+        }
+
+        .table-custom.table-cards tr:has(td[colspan]) { display: block; grid-column: 1 / -1; }
+
+        /* Etiquetas de datos numéricos */
+        .table-custom.table-cards td.card-stat {
+            text-align: left !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .table-custom.table-cards td.card-stat::before {
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* --- Pendientes / entregas --- */
+        .table-custom.table-cards:has(#tablaEquiposEntrega) tr {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-areas:
+                "folio folio espera espera"
+                "cliente cliente cliente cliente"
+                "equipo equipo equipo equipo"
+                "total anticipo resta resta"
+                "recordar recordar accion accion";
+        }
+
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(1) {
+            grid-area: folio;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(2) {
+            grid-area: cliente;
+            font-weight: 700;
+            font-size: 0.86rem;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(2) small {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 400;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(3) {
+            grid-area: equipo;
+            font-size: 0.73rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(4) {
+            grid-area: espera;
+            text-align: right !important;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(5) { grid-area: total; }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(6) { grid-area: anticipo; }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(7) { grid-area: resta; }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(5)::before { content: "Total"; }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(6)::before { content: "Anticipo"; }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(7)::before { content: "Resta"; }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(5),
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(6),
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(7) {
+            text-align: left !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(5)::before,
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(6)::before,
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(7)::before {
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin-bottom: 1px;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(8) {
+            grid-area: recordar;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding-top: 8px;
+            border-top: 1px solid #f1f5f9;
+        }
+        .table-custom.table-cards:has(#tablaEquiposEntrega) td:nth-child(9) {
+            grid-area: accion;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding-top: 8px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        /* --- Saldos y abonos --- */
+        .table-custom.table-cards:has(#tablaControlSaldos) tr {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-areas:
+                "folio folio estatus estatus"
+                "cliente cliente cliente cliente"
+                "equipo equipo equipo equipo"
+                "total abonado restante restante"
+                "metodo metodo abono abono";
+        }
+
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(1) {
+            grid-area: folio;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(2) {
+            grid-area: cliente;
+            font-weight: 700;
+            font-size: 0.86rem;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(2) small {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 400;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(3) {
+            grid-area: equipo;
+            font-size: 0.73rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(4) {
+            grid-area: estatus;
+            text-align: right !important;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(5) {
+            grid-area: metodo;
+            font-size: 0.71rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(5)::before {
+            content: "Método · ";
+            color: #94a3b8;
+            font-weight: 600;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(6) { grid-area: total; }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(7) { grid-area: abonado; }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(8) { grid-area: restante; }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(6)::before { content: "Total"; }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(7)::before { content: "Abonado"; }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(8)::before { content: "Restante"; }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(6),
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(7),
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(8) {
+            text-align: left !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(6)::before,
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(7)::before,
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(8)::before {
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin-bottom: 1px;
+        }
+        .table-custom.table-cards:has(#tablaControlSaldos) td:nth-child(9) {
+            grid-area: abono;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        /* --- Clientes --- */
+        .table-custom.table-cards:has(#tablaClientes) tr {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-areas:
+                "cliente cliente cliente saldo"
+                "telefono telefono visitas visitas"
+                "ultima ultima historial historial";
+        }
+
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(1) {
+            grid-area: cliente;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(2) {
+            grid-area: telefono;
+            font-size: 0.72rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(3) {
+            grid-area: visitas;
+            text-align: left !important;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(3)::before {
+            content: "Visitas";
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            margin-bottom: 2px;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(4) {
+            grid-area: ultima;
+            font-size: 0.73rem;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(4)::before {
+            content: "Última visita · ";
+            color: #94a3b8;
+            font-weight: 600;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(5) {
+            grid-area: saldo;
+            text-align: right !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(5)::before {
+            content: "Saldo";
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .table-custom.table-cards:has(#tablaClientes) td:nth-child(6) {
+            grid-area: historial;
+            text-align: right !important;
+        }
+
+        /* --- Stock de recepción --- */
+        .table-custom.table-cards:has(#tablaStockRecepcion) tr {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-areas:
+                "sku sku disponibilidad disponibilidad"
+                "refaccion refaccion refaccion refaccion"
+                "categoria categoria proveedor proveedor"
+                "compatibilidad compatibilidad existencia precio"
+                "cotizar cotizar cotizar cotizar";
+        }
+
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(1) {
+            grid-area: sku;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 0.72rem;
+            color: #475569;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(2) {
+            grid-area: refaccion;
+            font-size: 0.85rem;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(2) strong {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(3) {
+            grid-area: categoria;
+            font-size: 0.7rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(3)::before {
+            content: "Cat. · ";
+            color: #94a3b8;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(4) {
+            grid-area: proveedor;
+            font-size: 0.7rem;
+            color: #64748b;
+            text-align: right !important;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(4)::before {
+            content: "Prov. · ";
+            color: #94a3b8;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(5) {
+            grid-area: compatibilidad;
+            font-size: 0.7rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(5)::before {
+            content: "Comp. · ";
+            color: #94a3b8;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(6) {
+            grid-area: existencia;
+            text-align: left !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(6)::before {
+            content: "Existencia";
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(7) {
+            grid-area: disponibilidad;
+            text-align: right !important;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(8) {
+            grid-area: precio;
+            text-align: right !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(8)::before {
+            content: "Precio";
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .table-custom.table-cards:has(#tablaStockRecepcion) td:nth-child(9) {
+            grid-area: cotizar;
+            text-align: right !important;
+        }
+
+        /* --- Ventas --- */
+        .table-custom.table-cards:has(#tablaVentasRecepcion) tr {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-areas:
+                "fecha fecha folio folio"
+                "cliente cliente cobrado cobrado"
+                "servicio servicio servicio servicio"
+                "tecnico tecnico metodo metodo";
+        }
+
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(1) {
+            grid-area: fecha;
+            font-size: 0.71rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(2) {
+            grid-area: folio;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            text-align: right !important;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(3) {
+            grid-area: cliente;
+            font-weight: 700;
+            font-size: 0.86rem;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(4) {
+            grid-area: tecnico;
+            font-size: 0.71rem;
+            color: #64748b;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(4)::before {
+            content: "Técnico · ";
+            color: #94a3b8;
+            font-weight: 600;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(5) {
+            grid-area: servicio;
+            font-size: 0.73rem;
+            color: #64748b;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(6) {
+            grid-area: metodo;
+            text-align: right !important;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(7) {
+            grid-area: cobrado;
+            text-align: right !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+        }
+        .table-custom.table-cards:has(#tablaVentasRecepcion) td:nth-child(7)::before {
+            content: "Cobrado";
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        @media (max-width: 760px) {
+            .table-custom.table-cards tbody {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .table-custom.table-cards tr {
+                padding: 12px 13px;
+            }
+        }
+
+        /* Mantén las tablas y sus tarjetas al ancho que realmente usa su contenido. */
+        #tab-pendientes .card-custom:has(#tablaEquiposEntrega) {
+            max-width: 1280px;
+            margin-inline: auto;
+        }
+        #tab-saldos .card-custom:has(#tablaControlSaldos) { max-width: 1180px; margin-inline: auto; }
+        #tab-clientes .card-custom:has(#tablaClientes) { max-width: 1040px; margin-inline: auto; }
+        #tab-inventario .card-custom:has(#tablaStockRecepcion) { max-width: 1120px; margin-inline: auto; }
+        #tab-caja .card-custom:has(#tablaVentasRecepcion) { max-width: 1460px; margin-inline: auto; }
+        #tab-pendientes .table-custom,
+        #tab-saldos .table-custom,
+        #tab-clientes .table-custom,
+        #tab-inventario .table-custom,
+        #tab-caja .table-custom { table-layout: auto; }
+        #tab-pendientes .table-custom th:nth-child(1) { width:12%; }
+        #tab-pendientes .table-custom th:nth-child(2) { width:25%; }
+        #tab-pendientes .table-custom th:nth-child(3) { width:24%; }
+        #tab-pendientes .table-custom th:nth-child(4) { width:22%; }
+        #tab-pendientes .table-custom th:nth-child(5) { width:17%; }
+        #tab-saldos .table-custom th:nth-child(1) { width:12%; }
+        #tab-saldos .table-custom th:nth-child(2) { width:34%; }
+        #tab-saldos .table-custom th:nth-child(3) { width:18%; }
+        #tab-saldos .table-custom th:nth-child(4) { width:18%; }
+        #tab-saldos .table-custom th:nth-child(5) { width:18%; }
+        #tab-clientes .table-custom th:nth-child(1) { width:30%; }
+        #tab-clientes .table-custom th:nth-child(2) { width:16%; }
+        #tab-clientes .table-custom th:nth-child(3) { width:10%; }
+        #tab-clientes .table-custom th:nth-child(4) { width:16%; }
+        #tab-clientes .table-custom th:nth-child(5) { width:14%; }
+        #tab-clientes .table-custom th:nth-child(6) { width:14%; }
+        #tab-clientes .table-custom td, #tab-clientes .table-custom th { white-space: nowrap; }
+        #tab-inventario .table-custom th:nth-child(1) { width:45%; }
+        #tab-inventario .table-custom th:nth-child(2) { width:32%; }
+        #tab-inventario .table-custom th:nth-child(3) { width:23%; }
+        #tab-caja .table-custom:has(#tablaVentasRecepcion) th:nth-child(1) { width:14%; }
+        #tab-caja .table-custom:has(#tablaVentasRecepcion) th:nth-child(2) { width:46%; }
+        #tab-caja .table-custom:has(#tablaVentasRecepcion) th:nth-child(3) { width:22%; }
+        #tab-caja .table-custom:has(#tablaVentasRecepcion) th:nth-child(4) { width:18%; }
+        #tab-caja .table-custom:has(#tablaVentasRecepcion) .order-detail-row td { white-space: normal; overflow: visible; }
+
+        @media (max-width: 760px) {
+            #tab-pendientes .card-custom:has(#tablaEquiposEntrega),
+            #tab-saldos .card-custom:has(#tablaControlSaldos),
+            #tab-clientes .card-custom:has(#tablaClientes),
+            #tab-inventario .card-custom:has(#tablaStockRecepcion),
+            #tab-caja .card-custom:has(#tablaVentasRecepcion) { max-width:100%; }
+        }
+
+        /* =========================================================
+           VISTAS A PANTALLA COMPLETA (.rf-fit)
+           La tabla ocupa todo el alto disponible y muestra tantas filas
+           como quepan; los indicadores y reportes van en una columna
+           lateral compacta. Sin scroll de página ni huecos laterales.
+           ========================================================= */
+        .rf-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+        .rf-rail-card { padding: 13px 14px !important; }
+        .rf-rail-title {
+            display: flex; align-items: center; gap: 7px;
+            padding-bottom: 8px; margin-bottom: 10px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #0f172a; font-size: .86rem; font-weight: 700;
+        }
+        .rf-rail-title i { color: #2563eb; }
+        .rf-kpi-stack { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; margin: 0; }
+        .rf-kpi-stack .saldo-kpi-card { padding: 9px 12px; }
+        .rf-kpi-stack .saldo-kpi-card span { font-size: .64rem; }
+        .rf-kpi-stack .saldo-kpi-card strong { font-size: 1.05rem; }
+        .rf-rail-note { margin: 0 0 10px; color: #64748b; font-size: .72rem; line-height: 1.45; }
+        .rf-rail-actions { display: grid; gap: 7px; }
+        .rf-rail-actions .btn-custom-secondary { width: 100%; justify-content: center; }
+        .rf-header-note { color: #64748b; font-size: .72rem; font-weight: 500; }
+        .rf-filters-row { margin-bottom: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        .rf-filters-row > input, .rf-filters-row > select { width: 100%; min-width: 0; }
+        #tab-caja.rf-fit .table-custom { table-layout: fixed; }
+        #tab-caja.rf-fit .table-custom td:nth-child(3),
+        #tab-caja.rf-fit .table-custom td:nth-child(4),
+        #tab-caja.rf-fit .table-custom td.rf-cell-clamp {
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none !important;
+        }
+
+        @media (min-width: 1000px) and (min-height: 560px) {
+            body:has(.tab-panel.rf-fit.active) { height: 100vh; min-height: 0; overflow: hidden; }
+            body:has(.tab-panel.rf-fit.active) .content-area {
+                flex: 1 1 auto; min-height: 0; max-width: none;
+                display: flex; flex-direction: column;
+                padding: 14px 18px;
+            }
+            body:has(.tab-panel.rf-fit.active) footer { flex: none; padding: 6px 22px; }
+            .tab-panel.rf-fit.active { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+            .tab-panel.rf-fit > .rf-main,
+            .tab-panel.rf-fit .rf-body { flex: 1 1 auto; min-height: 0; }
+            .tab-panel.rf-fit .rf-body {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 290px;
+                grid-template-rows: minmax(0, 1fr);
+                gap: 12px;
+            }
+            .tab-panel.rf-fit .rf-main {
+                display: flex; flex-direction: column; min-height: 0;
+                max-width: none !important; margin: 0 !important;
+                padding: 13px 16px 10px;
+            }
+            .tab-panel.rf-fit .rf-main > .card-header-custom { flex: none; padding-bottom: 9px; margin-bottom: 10px; }
+            .tab-panel.rf-fit .rf-main > .toolbar-row,
+            .tab-panel.rf-fit .rf-main > details,
+            .tab-panel.rf-fit .rf-main > .preview-pagination,
+            .tab-panel.rf-fit .rf-main > #resumenCargaTecnicosRecepcion { flex: none; }
+            .tab-panel.rf-fit .rf-main > .preview-pagination { padding-top: 10px; }
+            .tab-panel.rf-fit .rf-table-wrap { flex: 1 1 0; min-height: 0; overflow: auto !important; }
+            .tab-panel.rf-fit .rf-table-wrap thead th { position: sticky; top: 0; z-index: 1; }
+            .tab-panel.rf-fit .table-custom { max-width: none !important; margin: 0 !important; }
+            .tab-panel.rf-fit .rf-rail { min-height: 0; overflow-y: auto; }
+            .tab-panel.rf-fit .rf-rail-card { margin: 0 !important; }
+            .tab-panel.rf-fit .rf-rail-grow { flex: 1 1 auto; }
+        }
+        @media (max-width: 999.98px), (max-height: 559.98px) {
+            .rf-body { display: flex; flex-direction: column; gap: 12px; }
+        }
+
+        /* ---------- Agenda de técnicos (vista de día) ---------- */
+        .agenda-card { display: flex; flex-direction: column; }
+        .agenda-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid #f1f5f9; flex: none; }
+        .agenda-nav { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .agenda-icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #e2e8f0; background: #fff; color: #334155; cursor: pointer; display: inline-grid; place-items: center; }
+        .agenda-icon-btn:hover { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .agenda-icon-sm { width: 26px; height: 26px; font-size: .7rem; }
+        .agenda-hoy-btn { height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid #e2e8f0; background: #fff; font-weight: 700; font-size: .8rem; color: #334155; cursor: pointer; }
+        .agenda-hoy-btn:hover { background: #eff6ff; color: #1d4ed8; }
+        .agenda-dia-titulo { margin: 0 0 0 8px; font-size: 1.08rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .agenda-dia-titulo small { font-size: .74rem; font-weight: 600; color: #64748b; margin-left: 6px; }
+        .agenda-controles { display: flex; gap: 8px; }
+        .agenda-controles .form-control-custom { width: auto; min-width: 150px; padding-top: 6px; padding-bottom: 6px; }
+        .agenda-timeline { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-height: 420px; padding: 8px 0 4px; }
+        .agenda-tl-horas { position: relative; }
+        .agenda-tl-horas span { position: absolute; right: 10px; transform: translateY(-50%); font-family: 'JetBrains Mono', monospace; font-size: .66rem; color: #94a3b8; }
+        .agenda-tl-area { position: relative; border-left: 1px solid #e2e8f0; margin-right: 4px; }
+        .agenda-tl-linea { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #eef2f7; }
+        .agenda-tl-linea.media { border-top-style: dashed; border-top-color: #f3f5f9; }
+        .agenda-evento { position: absolute; z-index: 2; box-sizing: border-box; overflow: hidden; border-radius: 7px; padding: 4px 8px; background: color-mix(in srgb, var(--color) 12%, #fff); border-left: 4px solid var(--color); color: #0f172a; font-size: .74rem; line-height: 1.25; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); cursor: default; }
+        .agenda-evento:hover { z-index: 3; box-shadow: 0 4px 12px rgba(15, 23, 42, .14); }
+        .agenda-evento strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .agenda-evento-hora { display: block; font-family: 'JetBrains Mono', monospace; font-size: .64rem; font-weight: 700; color: var(--color); }
+        .agenda-evento-sub { display: block; color: #475569; font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .agenda-evento.compacto { padding-top: 1px; padding-bottom: 1px; display: flex; gap: 6px; align-items: center; }
+        .agenda-evento.compacto .agenda-evento-sub { display: none; }
+        .agenda-hueco { position: absolute; left: 2px; right: 2px; z-index: 1; border: 1px dashed #bfdbfe; border-radius: 7px; background: repeating-linear-gradient(135deg, rgba(239,246,255,.75) 0 8px, rgba(255,255,255,.75) 8px 16px); color: #1d4ed8; font-size: .72rem; font-weight: 700; cursor: pointer; display: flex; align-items: flex-start; padding: 4px 8px; text-align: left; overflow: hidden; }
+        .agenda-hueco span { opacity: .75; }
+        .agenda-hueco:hover { background: #eff6ff; border-color: #2563eb; }
+        .agenda-hueco:hover span { opacity: 1; }
+        .agenda-ahora { position: absolute; left: -5px; right: 0; z-index: 4; height: 0; border-top: 2px solid #dc2626; pointer-events: none; }
+        .agenda-ahora::before { content: ""; position: absolute; left: 0; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: #dc2626; }
+        .agenda-vacio-flotante { position: absolute; inset: 0; display: grid; place-items: center; color: #94a3b8; font-size: .85rem; pointer-events: none; }
+        .agenda-vacio-flotante i { margin-right: 6px; }
+        .agenda-vacio { grid-column: 1 / -1; display: grid; place-items: center; gap: 8px; color: #94a3b8; padding: 40px 0; }
+        .agenda-sin-hora { grid-column: 2; margin-top: 6px; font-size: .72rem; color: #b45309; }
+        .agenda-resumen { grid-column: 1 / -1; grid-row: 1 / -1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+        .agenda-pager { flex: none; padding-top: 8px; }
+        .agenda-pager:empty { display: none; }
+        .agenda-tecnicos-card .agenda-pager { font-size: .72rem; gap: 6px; }
+        .agenda-tecnicos-card .agenda-pager span { white-space: nowrap; }
+        .agenda-resumen-head, .agenda-resumen-fila { display: grid; grid-template-columns: minmax(0, 1.6fr) 70px minmax(0, 1fr) minmax(0, 1.2fr) 110px; gap: 14px; align-items: center; }
+        .agenda-resumen-head { position: sticky; top: 0; z-index: 1; background: #fff; padding: 6px 12px; border-bottom: 1px solid #e2e8f0; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; }
+        .agenda-resumen-fila { width: 100%; border: 0; border-bottom: 1px solid #f1f5f9; background: transparent; padding: 10px 12px; text-align: left; font: inherit; font-size: .84rem; color: #0f172a; cursor: pointer; }
+        .agenda-resumen-fila:hover { background: #f8fafc; }
+        .agenda-resumen-fila:hover .agenda-resumen-ir { color: #1d4ed8; }
+        .agenda-resumen-nombre { display: flex; align-items: center; gap: 9px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .agenda-resumen-prox { color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .agenda-resumen-prox em { color: #94a3b8; font-style: normal; }
+        .agenda-resumen-ocup { display: grid; gap: 3px; }
+        .agenda-resumen-ocup small { color: #64748b; font-size: .7rem; }
+        .agenda-resumen-barra { display: block; height: 5px; border-radius: 3px; background: #eef2f7; overflow: hidden; }
+        .agenda-resumen-barra span { display: block; height: 100%; border-radius: inherit; background: #3b82f6; }
+        .agenda-resumen-ir { color: #94a3b8; font-size: .76rem; font-weight: 600; text-align: right; white-space: nowrap; }
+        /* Asignar cita: resumen de ocupación antes de elegir ingeniero */
+        .modo-resumen .modal-abono-body > p,
+        .modo-resumen .agenda-picker-controls[style*="margin-bottom:0"] { display: none !important; }
+        #agendaRecepcionHorarios { max-height: none !important; overflow: visible !important; }
+        #agendaRecepcionHorarios .agenda-slot { padding-top: 6px; padding-bottom: 6px; min-height: 0; }
+        .modal-agenda-box .modal-abono-body { padding-top: 12px; padding-bottom: 8px; }
+        .selector-tec-lista { grid-column: 1 / -1; display: grid; gap: 6px; }
+        .selector-tec-ayuda { margin: 0 0 4px; color: #64748b; font-size: .76rem; }
+        .selector-tec-fila { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr) 14px; gap: 14px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; text-align: left; font: inherit; cursor: pointer; color: #0f172a; }
+        .selector-tec-fila:hover:not(:disabled) { border-color: #93c5fd; background: #f8fbff; }
+        .selector-tec-fila:disabled { opacity: .55; cursor: not-allowed; }
+        .selector-tec-fila > i { color: #94a3b8; font-size: .7rem; }
+        .selector-tec-nombre { font-weight: 700; font-size: .84rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .selector-tec-nombre small { display: block; font-weight: 500; color: #64748b; font-size: .7rem; }
+        .selector-tec-ocup { display: grid; gap: 3px; }
+        .selector-tec-ocup small { color: #64748b; font-size: .7rem; }
+        .selector-libre .agenda-resumen-barra span { background: #3b82f6; }
+        .selector-medio .agenda-resumen-barra span { background: #f59e0b; }
+        .selector-lleno .agenda-resumen-barra span { background: #dc2626; }
+        .selector-tec-libre { font-size: .76rem; color: #475569; white-space: nowrap; }
+        .selector-tec-libre em { color: #94a3b8; font-style: normal; }
+        .selector-tec-lista .preview-pagination { padding-top: 6px; }
+        .selector-tec-elegido { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-bottom: 4px; font-size: .82rem; color: #475569; }
+        .selector-volver { border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 5px 10px; font: inherit; font-size: .76rem; font-weight: 600; color: #1d4ed8; cursor: pointer; }
+        .selector-volver:hover { background: #eff6ff; }
+
+        /* Encabezados de ventanas discretos, igual que las tarjetas */
+        .modal-abono-header:not([style]),
+        .modal-agenda-box .modal-abono-header { background: #ffffff !important; color: #0f172a; border-bottom: 1px solid #e2e8f0; }
+        .modal-abono-header:not([style]) > div > div:first-child { color: #2563eb; opacity: 1 !important; font-weight: 700; }
+        .modal-abono-header:not([style]) small { color: #64748b; opacity: 1 !important; }
+        .modal-abono-header:not([style]) .modal-abono-close { background: #f1f5f9; color: #475569; }
+        .modal-abono-header:not([style]) .modal-abono-close:hover { background: #e2e8f0; color: #0f172a; }
+        .agenda-mini-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .agenda-mini-head strong { font-size: .86rem; color: #0f172a; }
+        .agenda-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+        .agenda-mini-dow { font-size: .62rem; font-weight: 700; color: #94a3b8; padding: 2px 0; }
+        .agenda-mini-dia { position: relative; border: 0; background: transparent; border-radius: 50%; aspect-ratio: 1; font-size: .74rem; color: #334155; cursor: pointer; padding: 0; }
+        .agenda-mini-dia:hover { background: #eff6ff; }
+        .agenda-mini-dia.es-hoy { color: #1d4ed8; font-weight: 800; box-shadow: inset 0 0 0 1px #93c5fd; }
+        .agenda-mini-dia.es-seleccionado { background: #1d4ed8; color: #fff; font-weight: 800; }
+        .agenda-mini-punto { position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #60a5fa; }
+        .agenda-mini-punto.lleno { background: #f59e0b; }
+        .agenda-mini-dia.es-seleccionado .agenda-mini-punto { background: #fff; }
+        .agenda-tecnicos-card { display: flex; flex-direction: column; min-height: 0; }
+        .agenda-rail-titulo { margin: 0 0 8px; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 700; }
+        .agenda-rail-titulo small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+        .agenda-tecnicos-lista { display: grid; gap: 3px; }
+        .agenda-tec-fila { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 9px; align-items: center; width: 100%; border: 0; background: transparent; border-radius: 8px; padding: 6px 8px; text-align: left; cursor: pointer; font-size: .8rem; color: #334155; }
+        .agenda-tec-fila:hover { background: #f8fafc; }
+        .agenda-tec-fila.activo { background: #eff6ff; color: #1e3a8a; font-weight: 700; }
+        .agenda-tec-fila strong { font-family: 'JetBrains Mono', monospace; font-size: .76rem; }
+        .agenda-tec-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .agenda-tec-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .agenda-tec-barra { display: block; height: 3px; margin-top: 3px; background: #eef2f7; border-radius: 2px; overflow: hidden; }
+        .agenda-tec-barra span { display: block; height: 100%; border-radius: inherit; }
+        .agenda-libres { margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f5f9; }
+        .agenda-libres .agenda-horas-grid { padding-top: 0; }
+        .agenda-vacio-txt { color: #94a3b8; font-size: .76rem; margin: 0; }
+        #tab-agenda .btn-hora-libre { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+        #tab-agenda .btn-hora-libre:hover { background: #2563eb; color: #fff; }
+        @media (min-width: 1000px) and (min-height: 560px) {
+            #tab-agenda .agenda-timeline { flex: 1 1 0; min-height: 0; }
+            #tab-inventario.rf-fit .rf-body { grid-template-columns: minmax(0, 1fr) 360px; }
+            #tab-inventario .card-custom:has(#tablaStockRecepcion) { max-width: none !important; }
+            #tab-inventario .table-custom:has(#tablaStockRecepcion) th:nth-child(1) { width: 52%; }
+            #tab-inventario .table-custom:has(#tablaStockRecepcion) th:nth-child(2) { width: 28%; }
+            #tab-inventario .table-custom:has(#tablaStockRecepcion) th:nth-child(3) { width: 20%; }
+            #tab-agenda .rf-rail { overflow: hidden; }
+            #tab-agenda.rf-fit .rf-body { grid-template-columns: minmax(0, 1fr) 380px; }
+            #tab-agenda .agenda-tecnicos-card { flex: 1 1 0; min-height: 0; }
+            #tab-agenda .agenda-tecnicos-lista { flex: 1 1 0; min-height: 60px; overflow: hidden; align-content: start; }
+            #tab-agenda .agenda-libres { flex: none; max-height: 40%; overflow-y: auto; }
+        }
+    
+/* ---- Saludo de bienvenida (primera pestaña de cada rol) ---- */
+.rf-welcome { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: #ffffff; border: 1px solid #e2e8f0; border-left: 3px solid #2563eb; border-radius: 10px; font-size: .84rem; color: #475569; line-height: 1.3; }
+.rf-welcome-icon { width: 28px; height: 28px; border-radius: 8px; background: #eff6ff; color: #2563eb; display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; flex: none; }
+.rf-welcome-text strong { color: #0f172a; font-weight: 800; }
+.rf-welcome-role { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: .72rem; font-weight: 700; }
+.rf-welcome-date { margin-left: auto; color: #94a3b8; font-size: .74rem; }
+.rf-welcome-date::first-letter { text-transform: uppercase; }
+.card-header-custom:has(.rf-welcome-inline) { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rf-welcome-inline { padding: 0; border: 0; background: transparent; font-size: .8rem; font-weight: 500; }
+.rf-welcome-inline .rf-welcome-date { margin-left: 0; }
+/* Bienvenida igual que en el administrador: barra propia arriba, a la izquierda */
+.rf-welcome-bar { margin: 0 0 12px; }
+/* Aviso de filtros arriba de las métricas (igual que en el administrador) */
+.rf-leyenda-filtros { margin: 0; font-size: .74rem; color: #475569; line-height: 1.4; }
+.rf-leyenda-filtros i { color: #2563eb; margin-right: 3px; }
+.rf-leyenda-filtros b { color: #1e40af; }
+.rf-leyenda-filtros.rf-leyenda-top { padding: 8px 11px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; flex: none; }
+.rf-rail-actions.rf-report-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* Stock bajo: vista previa compacta y paginada; el PDF se descarga solo si se pide */
+.stock-bajo-box { max-width: 560px !important; width: calc(100% - 32px); }
+.stock-bajo-resumen { margin: 0 0 8px; font-size: .8rem; color: #334155; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.stock-bajo-resumen small { color: #94a3b8; }
+.stock-bajo-tabla { font-size: .78rem; }
+.stock-bajo-tabla td, .stock-bajo-tabla th { padding: 6px 8px !important; }
+.stock-bajo-tabla td:nth-child(2) { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-bajo-pager { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; font-size: .76rem; color: #64748b; }
+.stock-bajo-pager:empty { display: none; }
+.stock-bajo-acciones { display: flex; justify-content: flex-end; gap: 9px; margin-top: 12px; }
+/* Barra de pestañas con los mismos tamaños que el administrador */
+.topnav { gap: 3px !important; min-height: 0 !important; height: 53px; box-sizing: border-box; align-items: center; }
+.topnav .nav-tab-btn { font-size: 11.2px !important; font-weight: 700 !important; padding: 10px 9px !important; gap: 9px !important; }
+.topnav .nav-tab-btn i { font-size: 13.12px !important; }
+/* Sin verde: botón "Más acciones" en azul, como en el administrador */
+.btn-expand-row { color: #1d4ed8 !important; border-color: #bfdbfe !important; }
+.btn-expand-row:hover { background: #eff6ff !important; }
+/* Misma proporción que el administrador: tabla 1.6 : métricas 1 */
+@media (min-width: 1000px) and (min-height: 560px) {
+    .tab-panel.rf-fit:not(#tab-agenda) .rf-body,
+    #tab-inventario.rf-fit .rf-body { grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr) !important; }
+}
+/* Recepción de equipo compacta: botones junto a los campos de cobro */
+.recep-form-acciones { grid-column: 4; align-self: end; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; }
+.recep-cobro-grid > [hidden] { display: none !important; }
+@media (max-width: 900px) { .recep-cobro-grid { grid-template-columns: 1fr 1fr !important; } .recep-form-acciones { grid-column: 1 / -1; } }
+/* Estados de órdenes (catálogo) */
+.nav-tab-config { margin-left: auto; }
+.modal-estados-box { max-width: 620px; }
+.estados-ayuda { margin: 0 0 10px; color: #64748b; font-size: .76rem; }
+.estados-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; }
+.estados-mensaje { display: block; min-height: 16px; margin: 6px 0; color: #1d4ed8; font-size: .74rem; }
+.estados-tabla { width: 100%; }
+.estados-tabla td, .estados-tabla th { padding: 8px 10px; }
+.agenda-horas-libres { grid-template-columns: 150px 150px minmax(0, 1fr) !important; align-items: end; }
+.agenda-horas-libres .agenda-picker-summary { display: block; padding-bottom: 9px; }
+.agenda-picker-error { color: #b91c1c !important; font-weight: 600; }
+@media (max-width: 760px) { .agenda-horas-libres { grid-template-columns: 1fr 1fr !important; } .agenda-horas-libres > div:last-child { grid-column: 1 / -1; } }
+/* Ventas: filtros ordenados; las fechas solo aparecen con "Elegir fechas..." */
+#ventasRango { grid-column: span 2; }
+#ventasRango input { flex: 1; min-width: 0; width: auto; }
+#filtroVentasBusqueda { grid-column: 1 / -1; }
+.rf-rango-fechas { display: inline-flex; gap: 6px; align-items: center; }
+.rf-rango-fechas[hidden] { display: none !important; }
+.rf-rango-fechas input { width: 132px; }
+/* Recepción de equipo: cuadrícula de 4 columnas iguales, campos cortos y alineados */
+.recep-form-compacto .recep-fila { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; }
+.recep-form-compacto .recep-span-2 { grid-column: span 2; }
+.recep-form-compacto .form-group-custom { margin-bottom: 6px; }
+.recep-form-compacto .section-title { margin: 6px 0 4px; }
+.recep-form-compacto .section-title:first-child { margin-top: 0; }
+.recep-form-compacto textarea.form-control-custom { min-height: 52px; height: 52px; resize: vertical; }
+.recep-prioridad { display: flex; gap: 6px; }
+.recep-prioridad select { flex: 1; min-width: 0; }
+.recep-prioridad .btn-custom-secondary { padding: 0 11px; flex-shrink: 0; }
+.recep-fila-final { align-items: center; margin-top: 4px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+.recep-agenda { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.recep-agenda .agenda-picker-button { margin: 0 !important; width: auto !important; flex-shrink: 0; }
+.recep-agenda .agenda-picker-summary { margin: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recep-form-compacto .recep-form-acciones { grid-column: span 2; align-self: center; padding-bottom: 0; }
+@media (max-width: 900px) { .recep-form-compacto .recep-fila { grid-template-columns: 1fr 1fr; } }
+.recep-form-compacto .form-group-custom > .form-control-custom, .recep-form-compacto .form-group-custom > textarea { max-width: none; width: 100%; }
+</style>
+<link rel="stylesheet" href="rf-topbar.css?v=20261209200203">
+</head>
+<body>
+
+    <header class="rf-topbar">
+        <div class="rf-topbar-brand">
+            <img src="logo-repairflow.png" alt="RepairFlow" class="rf-topbar-logo">
+            <span class="rf-topbar-slogan">El flujo perfecto para tus reparaciones</span>
+        </div>
+        <div class="rf-topbar-user">
+            <div class="rf-topbar-id"><span class="rf-topbar-name" id="userNameRecepcion">Recepción</span><span class="rf-topbar-role">Recepción</span></div>
+            <a href="index.html" class="rf-topbar-logout" id="btnLogoutRecepcion"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
+        </div>
+    </header>
+
+    <!-- MENÚ SUPERIOR HORIZONTAL -->
+    <nav class="topnav">
+        <button type="button" class="nav-tab-btn active" data-tab="tab-recepcion" onclick="cambiarPestanaRecepcion('tab-recepcion')">
+            <i class="fa-solid fa-cash-register"></i> Recepción
+        </button>
+        <button type="button" class="nav-tab-btn" data-tab="tab-pendientes" onclick="cambiarPestanaRecepcion('tab-pendientes')">
+            <i class="fa-solid fa-box-archive"></i> Entregas / almacén
+            <span class="nav-pill-count" id="badgeContadorPendientes">0</span>
+        </button>
+        <button type="button" class="nav-tab-btn" data-tab="tab-saldos" onclick="cambiarPestanaRecepcion('tab-saldos')">
+            <i class="fa-solid fa-money-bill-transfer"></i> Saldos y abonos
+        </button>
+        <button type="button" class="nav-tab-btn" data-tab="tab-clientes" onclick="cambiarPestanaRecepcion('tab-clientes')">
+            <i class="fa-solid fa-users"></i> Clientes
+        </button>
+        <button type="button" class="nav-tab-btn" data-tab="tab-inventario" onclick="cambiarPestanaRecepcion('tab-inventario')">
+            <i class="fa-solid fa-boxes-stacked"></i> Stock
+            <span class="nav-pill-count" id="badgeContadorStock">0</span>
+        </button>
+        <button type="button" class="nav-tab-btn" data-tab="tab-agenda" onclick="cambiarPestanaRecepcion('tab-agenda')">
+            <i class="fa-solid fa-calendar-days"></i> Agenda
+        </button>
+        <button type="button" class="nav-tab-btn" data-tab="tab-caja" onclick="cambiarPestanaRecepcion('tab-caja')">
+            <i class="fa-solid fa-chart-line"></i> Ventas
+        </button>
+        <button type="button" class="nav-tab-btn nav-tab-config" id="btnEstadosOrdenRecep" title="Agregar o consultar los estados de las órdenes">
+            <i class="fa-solid fa-list-check"></i> Estados de órdenes
+        </button>
+    </nav>
+
+    <main class="content-area">
+
+        <!-- =========================================================
+             PESTAÑA 1: RECEPCIÓN
+             ========================================================= -->
+        <div id="tab-recepcion" class="tab-panel active">
+            <div class="rf-welcome rf-welcome-bar">
+                <span class="rf-welcome-icon"><i class="fa-solid fa-hand-sparkles"></i></span>
+                <span class="rf-welcome-text">¡Bienvenido(a), <strong id="recepNombreBienvenida">Recepción</strong>!</span>
+                <span class="rf-welcome-role"><i class="fa-solid fa-headset"></i> Recepcionista</span>
+                <span class="rf-welcome-date" data-rf-fecha-hoy></span>
+            </div>
+            <div class="card-custom">
+                <div class="card-header-custom">
+                    <div class="header-title-group">
+                        <i class="fa-solid fa-cash-register" style="color: #2563eb;"></i>
+                        <span>Recepción de equipo</span>
+                    </div>
+                </div>
+
+                <form id="form-nueva-recepcion" class="recep-form-compacto">
+                    <div class="section-title"><i class="fa-solid fa-user"></i> Datos del cliente</div>
+                    <div class="recep-fila">
+                        <div class="form-group-custom recep-span-2">
+                            <label for="cliente-nombre">Nombre completo *</label>
+                            <input type="text" id="cliente-nombre" class="form-control-custom" placeholder="Ej. Ana Hernández" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="cliente-telefono">Teléfono / WhatsApp *</label>
+                            <input type="tel" id="cliente-telefono" class="form-control-custom" placeholder="Ej. 6631237145" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="cliente-correo">Correo electrónico</label>
+                            <input type="email" id="cliente-correo" class="form-control-custom" placeholder="correo@ejemplo.com">
+                        </div>
+                    </div>
+
+                    <div class="section-title"><i class="fa-solid fa-laptop-mobile"></i> Datos del dispositivo</div>
+                    <div class="recep-fila">
+                        <div class="form-group-custom">
+                            <label for="tipo-dispositivo">Tipo de equipo *</label>
+                            <select id="tipo-dispositivo" class="form-control-custom" required>
+                                <option value="">Selecciona...</option>
+                                <option value="Smartphone">Smartphone / Celular</option>
+                                <option value="Laptop">Laptop / Notebook</option>
+                                <option value="Tablet">Tablet / iPad</option>
+                                <option value="Consola">Consola de videojuegos</option>
+                                <option value="PC">PC de escritorio</option>
+                            </select>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="equipo-marca">Marca y modelo *</label>
+                            <input type="text" id="equipo-marca" class="form-control-custom" placeholder="Ej. iPhone 13 Pro" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="equipo-serie">Serie / IMEI</label>
+                            <input type="text" id="equipo-serie" class="form-control-custom" placeholder="Opcional">
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="equipo-pass">Contraseña / patrón</label>
+                            <input type="text" id="equipo-pass" class="form-control-custom" placeholder="PIN o patrón">
+                        </div>
+                    </div>
+
+                    <div class="section-title"><i class="fa-solid fa-clipboard-list"></i> Servicio y cobro</div>
+                    <div class="recep-fila">
+                        <div class="form-group-custom recep-span-2">
+                            <label for="falla-reportada">Falla reportada *</label>
+                            <textarea id="falla-reportada" class="form-control-custom" rows="2" placeholder="Descripción de la falla..." required></textarea>
+                        </div>
+                        <div class="form-group-custom recep-span-2">
+                            <label for="observaciones">Observaciones / estado físico</label>
+                            <textarea id="observaciones" class="form-control-custom" rows="2" placeholder="Rayones, golpes, etc."></textarea>
+                        </div>
+                    </div>
+                    <div class="recep-fila">
+                        <div class="form-group-custom">
+                            <label for="prioridad-orden"><i class="fa-solid fa-bolt" style="color: #dc2626;"></i> Prioridad</label>
+                            <div class="recep-prioridad">
+                                <select id="prioridad-orden" class="form-control-custom" style="font-weight: 700;">
+                                    <option value="normal" selected>Normal</option>
+                                    <option value="urgente">🔴 Urgente</option>
+                                    <option value="garantia" hidden>Garantía / reingreso (asignada desde historial)</option>
+                                </select>
+                                <button type="button" class="btn-custom-secondary" id="btnBuscarHistorialRecepcion" title="Buscar orden anterior (reingreso o garantía)" aria-label="Buscar orden anterior">
+                                    <i class="fa-solid fa-clock-rotate-left"></i> Reingreso
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="costo-estimado">Presupuesto *</label>
+                            <input type="number" id="costo-estimado" class="form-control-custom" placeholder="0.00" step="0.01" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="anticipo">Anticipo</label>
+                            <input type="number" id="anticipo" class="form-control-custom" placeholder="0.00" step="0.01">
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="metodo-pago">Método de pago</label>
+                            <select id="metodo-pago" class="form-control-custom">
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Tarjeta">Tarjeta</option>
+                                <option value="Transferencia">Transferencia</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div hidden aria-hidden="true">
+                        <select id="tecnico-asignado"><option value="">Selecciona técnico</option></select>
+                        <input type="date" id="fecha-cita">
+                        <select id="hora-cita"></select>
+                        <select id="hora-fin-cita"></select>
+                        <small id="disponibilidadTecnicoRecep"></small>
+                    </div>
+                    <div class="recep-fila recep-fila-final">
+                        <div class="recep-span-2 recep-agenda">
+                            <button type="button" class="btn-custom-secondary agenda-picker-button" id="btnAbrirAgendaRecepcion">
+                                <i class="fa-solid fa-calendar-days"></i> Consultar calendario
+                            </button>
+                            <small id="agendaSeleccionResumen" class="agenda-picker-summary">Selecciona ingeniero y horario disponible.</small>
+                        </div>
+                        <div class="recep-form-acciones recep-span-2">
+                            <button type="button" class="btn-custom-secondary" id="btnCancelarReingreso" style="display:none;">Cancelar reingreso</button>
+                            <button type="reset" class="btn-custom-secondary">Limpiar</button>
+                            <button type="submit" class="btn-custom-primary">
+                                <i class="fa-solid fa-print"></i> Registrar e imprimir ticket
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="avisoReingreso" style="display:none; background:#faf5ff; border:1px solid #e9d5ff; color:#6b21a8; padding:4px 10px; border-radius:8px; font-size:0.74rem; margin-top:6px;">
+                        <i class="fa-solid fa-rotate"></i> Reingreso precargado desde el folio <strong id="reingresoFolioTexto"></strong>. Ajusta la falla y guarda como una nueva orden.
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             PESTAÑA 2: PENDIENTES (ENTREGA, REZAGADOS Y RESGUARDO)
+             ========================================================= -->
+        <div id="tab-pendientes" class="tab-panel rf-fit">
+          <div class="rf-body">
+            <div class="card-custom rf-main rf-fit-card">
+                <div class="card-header-custom">
+                    <div class="header-title-group" title="Listos, rezagados y productos en resguardo / almacén.">
+                        <i class="fa-solid fa-clock-rotate-left" style="color: #2563eb;"></i>
+                        <span>Entregas y almacén</span>
+                    </div>
+                    <div class="toolbar-row">
+                        <input type="text" id="buscadorPendientes" placeholder="Buscar cliente, folio o equipo..." style="min-width: 210px;">
+                        <select id="filtroResguardoEntregas">
+                            <option value="activos" selected>Listos para entrega</option>
+                            <option value="rezagados">Rezagados (+15 días)</option>
+                            <option value="abandonados">Resguardo / almacén</option>
+                            <option value="historial">Historial de órdenes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="rf-table-wrap" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px;">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Cliente</th>
+                                <th>Equipo</th>
+                                <th>Espera / estatus</th>
+                                <th>Más acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaEquiposEntrega">
+                            <tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:20px;">Cargando pendientes...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="preview-pagination">
+                    <div id="paginadorPendientes" aria-live="polite"></div>
+                </div>
+            </div>
+            <div class="rf-rail">
+                <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                <div class="card-custom rf-rail-card">
+                    <div class="rf-rail-title"><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</div>
+                    <div class="saldos-kpi-grid rf-kpi-stack">
+                        <div class="saldo-kpi-card">
+                            <div><span>Equipos</span><strong id="kpiEntregasTotal" style="color:#0f172a;">0</strong></div>
+                            <i class="fa-solid fa-laptop" style="font-size:1.1rem; color:#64748b;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#eff6ff; border-color:#bfdbfe;">
+                            <div><span style="color:#1e40af;">Por cobrar al entregar</span><strong id="kpiEntregasCobrar" style="color:#2563eb;">$0.00</strong></div>
+                            <i class="fa-solid fa-hand-holding-dollar" style="font-size:1.1rem; color:#2563eb;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#fffbeb; border-color:#fde68a;">
+                            <div><span style="color:#92400e;">Rezagados (+15 días)</span><strong id="kpiEntregasRezagados" style="color:#d97706;">0</strong></div>
+                            <i class="fa-solid fa-bell" style="font-size:1.1rem; color:#d97706;"></i>
+                        </div>
+                        <div class="saldo-kpi-card">
+                            <div><span>Espera promedio</span><strong id="kpiEntregasEspera" style="color:#0f172a;">0 días</strong></div>
+                            <i class="fa-solid fa-clock" style="font-size:1.1rem; color:#64748b;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-custom rf-rail-card rf-rail-grow">
+                    <div class="rf-rail-title"><i class="fa-solid fa-file-lines"></i> Reporte de entregas</div>
+                    <div class="rf-rail-actions rf-report-2">
+                        <button type="button" class="btn-custom-secondary" id="btnExportarEntregas"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button type="button" class="btn-custom-secondary" id="btnImprimirEntregas"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             PESTAÑA 3: SALDOS Y ABONOS
+             ========================================================= -->
+        <div id="tab-saldos" class="tab-panel rf-fit">
+          <div class="rf-body">
+            <div class="card-custom rf-main rf-fit-card">
+                <div class="card-header-custom">
+                    <div class="header-title-group" title="Consulta el total, lo abonado y lo que resta por cobrar.">
+                        <i class="fa-solid fa-money-bill-transfer" style="color: #2563eb;"></i>
+                        <span>Saldos y abonos</span>
+                    </div>
+                    <div class="toolbar-row">
+                        <input type="text" id="buscadorSaldosOrden" placeholder="Buscar por folio, cliente o equipo..." style="min-width: 230px;">
+                        <select id="filtroPeriodoSaldos" aria-label="Filtrar saldos por periodo">
+                            <option value="todo">Todo el periodo</option>
+                            <option value="hoy">Hoy</option>
+                            <option value="semana">Últimos 7 días</option>
+                            <option value="mes" selected>Este mes</option>
+                            <option value="mes_anterior">Mes anterior</option>
+                            <option value="anio">Este año</option>
+                            <option value="rango">Elegir fechas...</option>
+                        </select>
+                        <span id="saldosRango" class="rf-rango-fechas" hidden>
+                            <input type="date" id="saldosDesde" aria-label="Desde">
+                            <input type="date" id="saldosHasta" aria-label="Hasta">
+                        </span>
+                        <select id="filtroEstadoSaldo">
+                            <option value="todos">Todas las órdenes</option>
+                            <option value="pendiente" selected>Con saldo pendiente</option>
+                            <option value="liquidado">Liquidadas</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="rf-table-wrap" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px;">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Cliente / equipo</th>
+                                <th>Estatus</th>
+                                <th>Saldo</th>
+                                <th>Más acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaControlSaldos">
+                            <tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:20px;">Cargando saldos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="preview-pagination" id="paginadorSaldosRecepcion"></div>
+            </div>
+            <div class="rf-rail">
+                <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                <div class="card-custom rf-rail-card">
+                    <div class="rf-rail-title"><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</div>
+                    <div class="saldos-kpi-grid rf-kpi-stack">
+                        <div class="saldo-kpi-card">
+                            <div><span>Total cotizado</span><strong id="kpiSaldosTotal" style="color:#0f172a;">$0.00</strong></div>
+                            <i class="fa-solid fa-file-invoice-dollar" style="font-size:1.1rem; color:#64748b;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#eff6ff; border-color:#bfdbfe;">
+                            <div><span style="color:#1e40af;">Abonado</span><strong id="kpiSaldosAnticipo" style="color:#2563eb;">$0.00</strong></div>
+                            <i class="fa-solid fa-hand-holding-dollar" style="font-size:1.1rem; color:#2563eb;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#fffbeb; border-color:#fde68a;">
+                            <div><span style="color:#92400e;">Restante por cobrar</span><strong id="kpiSaldosRestante" style="color:#d97706;">$0.00</strong></div>
+                            <i class="fa-solid fa-coins" style="font-size:1.1rem; color:#d97706;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-custom rf-rail-card rf-rail-grow">
+                    <div class="rf-rail-title"><i class="fa-solid fa-file-lines"></i> Reporte de saldos</div>
+                    <div class="rf-rail-actions rf-report-2">
+                        <button type="button" class="btn-custom-secondary" id="btnExportarSaldos"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button type="button" class="btn-custom-secondary" id="btnImprimirSaldos"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             PESTAÑA 4: CLIENTES E HISTORIAL
+             ========================================================= -->
+        <div id="tab-clientes" class="tab-panel rf-fit">
+            <div class="card-custom rf-main rf-fit-card">
+                <div class="card-header-custom">
+                    <div class="header-title-group" title="Verifica si el cliente realmente vino antes y revisa sus equipos.">
+                        <i class="fa-solid fa-users" style="color: #2563eb;"></i>
+                        <span>Clientes e historial de visitas</span>
+                    </div>
+                    <div class="toolbar-row">
+                        <input type="text" id="buscadorClientes" placeholder="Buscar cliente por nombre o teléfono..." style="min-width: 240px;">
+                        <select id="filtroClientesRecep" aria-label="Filtrar clientes">
+                            <option value="">Todos los clientes</option>
+                            <option value="saldo">Con saldo pendiente</option>
+                            <option value="recurrentes">Recurrentes (2+ visitas)</option>
+                            <option value="mes">Vinieron este mes</option>
+                            <option value="semana">Vinieron en 7 días</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="rf-table-wrap" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px;">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Cliente</th>
+                                <th>Teléfono</th>
+                                <th style="text-align:center;">Visitas</th>
+                                <th>Última visita</th>
+                                <th style="text-align:right;">Saldo pendiente</th>
+                                <th style="text-align:center;">Historial</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaClientes">
+                            <tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:20px;">Cargando clientes...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="preview-pagination" id="paginadorClientesRecepcion"></div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             PESTAÑA 5: CATÁLOGO DE STOCK
+             ========================================================= -->
+        <div id="tab-inventario" class="tab-panel rf-fit">
+          <div class="rf-body">
+            <div class="card-custom rf-main rf-fit-card">
+                <div class="card-header-custom">
+                    <div class="header-title-group" title="Existencias, precios y proveedor. Ordena por categoría o disponibilidad.">
+                        <i class="fa-solid fa-boxes-stacked" style="color: #2563eb;"></i>
+                        <span>Stock</span>
+                    </div>
+                    <div class="toolbar-row">
+                        <input type="text" id="buscadorStockRecepcion" placeholder="Buscar pieza, SKU o modelo..." style="min-width: 220px;">
+                        <select id="filtroDisponibilidadStock">
+                            <option value="todos">Todas las piezas</option>
+                            <option value="disponible">Con existencias</option>
+                            <option value="bajo">Stock bajo (1-3)</option>
+                            <option value="agotado">Agotadas</option>
+                        </select>
+                        <select id="filtroCategoriaStock">
+                            <option value="">Todas las categorías</option>
+                        </select>
+                        <select id="ordenarStock">
+                            <option value="categoria">Ordenar: categoría</option>
+                            <option value="nombre">Ordenar: nombre</option>
+                            <option value="stock">Ordenar: stock</option>
+                            <option value="proveedor">Ordenar: proveedor</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="rf-table-wrap" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px;">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Refacción</th>
+                                <th>Proveedor</th>
+                                <th>Detalles</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaStockRecepcion">
+                            <tr><td colspan="3" style="text-align:center; color:#94a3b8; padding:20px;">Cargando inventario...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="preview-pagination" id="paginadorStockRecepcion"></div>
+            </div>
+            <div class="rf-rail">
+                <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                <div class="card-custom rf-rail-card">
+                    <div class="rf-rail-title"><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</div>
+                    <div class="saldos-kpi-grid rf-kpi-stack">
+                        <div class="saldo-kpi-card" style="background:#eff6ff; border-color:#bfdbfe;">
+                            <div><span style="color:#1e40af;">Disponibles</span><strong id="kpiStockDisponibles" style="color:#2563eb;">0</strong></div>
+                            <i class="fa-solid fa-circle-check" style="font-size:1.1rem; color:#2563eb;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#fffbeb; border-color:#fde68a;">
+                            <div><span style="color:#92400e;">Stock bajo (1-3)</span><strong id="kpiStockBajo" style="color:#d97706;">0</strong></div>
+                            <i class="fa-solid fa-triangle-exclamation" style="font-size:1.1rem; color:#d97706;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#fef2f2; border-color:#fecaca;">
+                            <div><span style="color:#991b1b;">Agotadas</span><strong id="kpiStockAgotado" style="color:#dc2626;">0</strong></div>
+                            <i class="fa-solid fa-truck-fast" style="font-size:1.1rem; color:#dc2626;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-custom rf-rail-card rf-rail-grow">
+                    <div class="rf-rail-title"><i class="fa-solid fa-file-lines"></i> Reporte de stock</div>
+                    <div class="rf-rail-actions rf-report-2">
+                        <button type="button" class="btn-custom-secondary" id="btnExportarStockFiltrado"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button type="button" class="btn-custom-secondary" id="btnImprimirStockFiltrado"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                        <button type="button" class="btn-custom-secondary" id="btnImprimirStockBajo"><i class="fa-solid fa-triangle-exclamation"></i> Ver stock bajo</button>
+                    </div>
+                </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             PESTAÑA 6: AGENDA
+             ========================================================= -->
+        <div id="tab-agenda" class="tab-panel rf-fit">
+          <div class="rf-body">
+            <section class="card-custom rf-main rf-fit-card agenda-card">
+                <div class="agenda-topbar">
+                    <div class="agenda-nav">
+                        <button type="button" id="btnDiaAnterior" class="agenda-icon-btn" title="Día anterior" aria-label="Día anterior"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="button" id="btnDiaHoy" class="agenda-hoy-btn">Hoy</button>
+                        <button type="button" id="btnDiaSiguiente" class="agenda-icon-btn" title="Día siguiente" aria-label="Día siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+                        <h3 id="encabezadoCalendarioTecnicos" class="agenda-dia-titulo">Agenda</h3>
+                    </div>
+                    <div class="agenda-controles">
+                        <select id="agendaTecnicoFiltro" class="form-control-custom" aria-label="Técnico">
+                            <option value="">Resumen de todos</option>
+                        </select>
+                        <input type="date" id="calendarioFechaFiltro" class="form-control-custom" aria-label="Fecha de la agenda">
+                    </div>
+                </div>
+                <div id="cuerpoCalendarioTecnicos" class="agenda-timeline" aria-live="polite"></div>
+                <div id="agendaResumenPager" class="preview-pagination agenda-pager"></div>
+            </section>
+
+            <aside class="rf-rail">
+                <div class="rf-rail-card agenda-mini-card">
+                    <div class="agenda-mini-head">
+                        <button type="button" class="agenda-icon-btn agenda-icon-sm" data-mes-agenda="-1" aria-label="Mes anterior"><i class="fa-solid fa-chevron-left"></i></button>
+                        <strong id="agendaMiniMesTitulo">Mes</strong>
+                        <button type="button" class="agenda-icon-btn agenda-icon-sm" data-mes-agenda="1" aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    <div id="agendaMiniCalendario" class="agenda-mini-grid"></div>
+                </div>
+                <div class="rf-rail-card rf-rail-grow agenda-tecnicos-card">
+                    <h4 class="agenda-rail-titulo">Técnicos del día</h4>
+                    <div id="resumenCargaTecnicosRecepcion" class="agenda-tecnicos-lista"></div>
+                    <div id="agendaTecnicosPager" class="preview-pagination agenda-pager"></div>
+                </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             PESTAÑA 7: VENTAS
+             ========================================================= -->
+        <div id="tab-caja" class="tab-panel rf-fit">
+          <div class="rf-body">
+            <!-- Reporte de ventas -->
+            <div class="card-custom rf-main rf-fit-card">
+                <div class="card-header-custom">
+                    <div class="header-title-group" title="Efectivo, tarjeta y transferencia. General y por filtros.">
+                        <i class="fa-solid fa-chart-line" style="color: #2563eb;"></i>
+                        <span>Ventas y cobros</span>
+                    </div>
+                    <small id="ventasResumenFiltros" class="rf-header-note"></small>
+                </div>
+
+                <div class="toolbar-row rf-filters-row">
+                    <select id="filtroVentasPeriodo">
+                        <option value="dia">Diario (hoy)</option>
+                        <option value="semana">Semanal (últimos 7 días)</option>
+                        <option value="mes" selected>Este mes</option>
+                        <option value="anio">Anual (este año)</option>
+                        <option value="periodo">Elegir fechas...</option>
+                    </select>
+                    <span id="ventasRango" class="rf-rango-fechas" hidden>
+                        <input type="date" id="ventasDesde" title="Desde" aria-label="Desde">
+                        <input type="date" id="ventasHasta" title="Hasta" aria-label="Hasta">
+                    </span>
+                    <select id="filtroVentasTecnico"><option value="">Todos los técnicos</option></select>
+                    <select id="filtroVentasEstado" aria-label="Filtrar ventas por estatus">
+                        <option value="">Todos los estatus</option>
+                        <option value="recibido">Recibido</option>
+                        <option value="en proceso">En proceso</option>
+                        <option value="listo">Listo para entrega</option>
+                        <option value="entregado">Entregado</option>
+                        <option value="cancelado">Cancelado</option>
+                    </select>
+                    <select id="filtroVentasMetodo">
+                        <option value="">Todos los métodos</option>
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Tarjeta">Tarjeta</option>
+                        <option value="Transferencia">Transferencia</option>
+                    </select>
+                    <input type="search" id="filtroVentasBusqueda" placeholder="Buscar folio, cliente o equipo..." aria-label="Buscar ventas">
+                </div>
+                <div class="rf-table-wrap" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px;">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Cliente / servicio</th>
+                                <th>Técnico</th>
+                                <th>Más acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaVentasRecepcion">
+                            <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:18px;">Cargando ventas...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="preview-pagination">
+                    <div id="paginadorVentas" aria-live="polite"></div>
+                </div>
+            </div>
+            <div class="rf-rail">
+                <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                <div class="card-custom rf-rail-card">
+                    <div class="rf-rail-title"><i class="fa-solid fa-chart-simple"></i> Cobrado</div>
+                    <div class="saldos-kpi-grid rf-kpi-stack">
+                        <div class="saldo-kpi-card" style="background:#f8fafc; border-color:#cbd5e1;">
+                            <div><span>Total cobrado</span><strong id="ventasTotal" style="color:#0f172a;">$0.00</strong></div>
+                            <i class="fa-solid fa-coins" style="font-size:1.1rem; color:#64748b;"></i>
+                        </div>
+                        <div class="saldo-kpi-card">
+                            <div><span>Efectivo</span><strong id="ventasEfectivo" style="color:#0f172a;">$0.00</strong></div>
+                            <i class="fa-solid fa-money-bill-wave" style="font-size:1.1rem; color:#64748b;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#eff6ff; border-color:#bfdbfe;">
+                            <div><span style="color:#1e40af;">Tarjeta</span><strong id="ventasTarjeta" style="color:#1e40af;">$0.00</strong></div>
+                            <i class="fa-solid fa-credit-card" style="font-size:1.1rem; color:#1e40af;"></i>
+                        </div>
+                        <div class="saldo-kpi-card" style="background:#f5f3ff; border-color:#ddd6fe;">
+                            <div><span style="color:#6d28d9;">Transferencia</span><strong id="ventasTransferencia" style="color:#6d28d9;">$0.00</strong></div>
+                            <i class="fa-solid fa-building-columns" style="font-size:1.1rem; color:#6d28d9;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-custom rf-rail-card rf-rail-grow">
+                    <div class="rf-rail-title"><i class="fa-solid fa-file-lines"></i> Reporte de ventas</div>
+                    <div class="rf-rail-actions rf-report-2">
+                        <button type="button" id="btnReporteVentasExcel" class="btn-custom-secondary"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button type="button" id="btnImprimirVentas" class="btn-custom-secondary"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+            </div>
+          </div>
+        </div>
+
+    </main>
+
+    <footer>
+        <p>Desarrollado por <strong>Digital Processes S.A. de C.V.</strong> | RepairFlow v1.0</p>
+    </footer>
+
+    <div id="modalEstadosOrdenRecep" class="modal-backdrop-custom">
+        <div class="modal-abono-box modal-estados-box">
+            <div class="modal-abono-header">
+                <div>
+                    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;">Catálogo</div>
+                    <div style="font-size:1.02rem;font-weight:800;">Estados de órdenes</div>
+                </div>
+                <button type="button" class="modal-abono-close" data-cerrar-estados aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-abono-body">
+                <p class="estados-ayuda">Recepción actualiza el estado de cada orden; el técnico solo lo consulta. Los estados nuevos aparecen en los filtros y al cambiar el estatus.</p>
+                <form id="formAgregarEstadoOrden" class="estados-form">
+                    <input type="text" id="nuevoEstadoOrden" class="form-control-custom" maxlength="40" placeholder="Ej. Esperando refacción" required>
+                    <select id="grupoNuevoEstadoOrden" class="form-control-custom" aria-label="Tipo de estado">
+                        <option value="proceso">En proceso</option>
+                        <option value="listo">Listo para entrega</option>
+                        <option value="entregado">Entregado / cobrado</option>
+                        <option value="cancelado">Cancelado</option>
+                        <option value="resguardo">Resguardo</option>
+                    </select>
+                    <button type="submit" class="btn-custom-primary"><i class="fa-solid fa-plus"></i> Agregar</button>
+                </form>
+                <small id="estadoOrdenMensaje" class="estados-mensaje"></small>
+                <table class="table-custom estados-tabla">
+                    <thead><tr><th>Estado</th><th>Grupo</th><th>Uso</th></tr></thead>
+                    <tbody id="tablaEstadosOrdenRecep"></tbody>
+                </table>
+                <div id="paginadorEstadosOrdenRecep" class="preview-pagination"></div>
+            </div>
+        </div>
+    </div>
+    <div id="modalAgendaRecepcion" class="modal-backdrop-custom">
+        <div class="modal-abono-box modal-agenda-box">
+            <div class="modal-abono-header">
+                <div>
+                    <div style="font-size:.7rem;opacity:.85;text-transform:uppercase;letter-spacing:.05em;">Asignar cita</div>
+                    <div style="font-size:1.02rem;font-weight:800;">Disponibilidad de ingenieros</div>
+                </div>
+                <button type="button" class="modal-abono-close" id="btnCerrarAgendaRecepcion" aria-label="Cerrar calendario"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-abono-body">
+                <div class="agenda-picker-controls">
+                    <div class="form-group-custom" style="margin:0;">
+                        <label for="agendaRecepcionTecnico">Ingeniero / técnico</label>
+                        <select id="agendaRecepcionTecnico" class="form-control-custom"><option value="">Selecciona un ingeniero...</option></select>
+                    </div>
+                    <div class="form-group-custom" style="margin:0;">
+                        <label for="agendaRecepcionFecha">Día</label>
+                        <input type="date" id="agendaRecepcionFecha" class="form-control-custom">
+                    </div>
+                </div>
+                <p style="font-size:.74rem;color:#64748b;margin:0 0 8px;">Toca un bloque para usarlo como inicio, o escribe la hora exacta abajo. Puedes ajustar el inicio y el fin libremente.</p>
+                <div id="agendaRecepcionHorarios" class="agenda-slot-grid" aria-live="polite"></div>
+                <div class="agenda-picker-controls agenda-horas-libres" style="margin-bottom:0;">
+                    <div class="form-group-custom" style="margin:0;">
+                        <label for="agendaRecepcionHoraInicio">Hora de inicio</label>
+                        <input type="time" id="agendaRecepcionHoraInicio" class="form-control-custom" min="09:00" max="18:55" step="300">
+                    </div>
+                    <div class="form-group-custom" style="margin:0;">
+                        <label for="agendaRecepcionHoraFin">Hora de fin</label>
+                        <input type="time" id="agendaRecepcionHoraFin" class="form-control-custom" min="09:05" max="19:00" step="300">
+                    </div>
+                    <div><small id="agendaRecepcionSeleccionTexto" class="agenda-picker-summary">Elige la hora de inicio.</small></div>
+                </div>
+                <div class="rf-dur-fila" id="agendaRecepDuraciones"><span>Duración</span></div>
+                <div class="rf-huecos-fila"><span class="rf-fila-tit">Libre ese día</span><span id="agendaRecepHuecos"></span></div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+                    <button type="button" class="btn-custom-secondary" id="btnCancelarAgendaRecepcion">Cancelar</button>
+                    <button type="button" class="btn-custom-primary" id="btnConfirmarAgendaRecepcion" disabled><i class="fa-solid fa-check"></i> Usar horario</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL DE ABONO
+         ========================================================= -->
+    <div id="modalAbonoCaja" class="modal-backdrop-custom">
+        <div class="modal-abono-box">
+            <div class="modal-abono-header">
+                <div>
+                    <div style="font-size:0.7rem; opacity:0.85; text-transform:uppercase; letter-spacing:0.05em;">Pago • Registro de abono</div>
+                    <div style="font-size:1.02rem; font-weight:800; display:flex; align-items:center; gap:8px;">
+                        <span id="abonoModalFolio" class="mono-text">#000000</span>
+                        <span style="font-weight:400; opacity:0.7;">•</span>
+                        <span id="abonoModalCliente" style="font-size:0.88rem; font-weight:600;">Cliente</span>
+                    </div>
+                </div>
+                <button type="button" class="modal-abono-close" onclick="cerrarModalAbono()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <form id="formRegistrarAbonoModal" class="modal-abono-body">
+                <div class="abono-summary-strip">
+                    <div class="abono-summary-item"><span>Total</span><strong id="abonoModalTotal" style="color:#0f172a;">$0.00</strong></div>
+                    <div class="abono-summary-item" style="background:#ecfdf5; border-color:#a7f3d0;"><span style="color:#065f46;">Ya abonado</span><strong id="abonoModalActual" style="color:#059669;">$0.00</strong></div>
+                    <div class="abono-summary-item" style="background:#fffbeb; border-color:#fde68a;"><span style="color:#92400e;">Restante</span><strong id="abonoModalRestante" style="color:#d97706;">$0.00</strong></div>
+                </div>
+
+                <label style="display:block; font-size:0.74rem; font-weight:700; color:#475569; margin-bottom:5px;">Atajos de cobro</label>
+                <div class="quick-amount-chips">
+                    <button type="button" class="chip-monto-btn" id="btnChipLiquidar"><i class="fa-solid fa-check-double"></i> Liquidar todo ($0.00)</button>
+                    <button type="button" class="chip-monto-btn" id="btnChipMitad">50% ($0.00)</button>
+                </div>
+
+                <label for="inputMontoAbonoModal" style="display:block; font-size:0.74rem; font-weight:700; color:#475569; margin-bottom:4px;">Monto a abonar ($ MXN) *</label>
+                <div class="input-monto-hero-wrap">
+                    <span class="currency-prefix">$</span>
+                    <input type="number" id="inputMontoAbonoModal" class="input-monto-hero" step="0.01" min="0.01" placeholder="0.00" required>
+                </div>
+
+                <label style="display:block; font-size:0.74rem; font-weight:700; color:#475569; margin-bottom:5px;">Método de pago</label>
+                <div class="metodo-pills-grid">
+                    <button type="button" class="metodo-pill-btn selected" data-metodo="Efectivo" onclick="seleccionarMetodoAbono('Efectivo')"><i class="fa-solid fa-money-bill-wave"></i> Efectivo</button>
+                    <button type="button" class="metodo-pill-btn" data-metodo="Tarjeta" onclick="seleccionarMetodoAbono('Tarjeta')"><i class="fa-solid fa-credit-card"></i> Tarjeta</button>
+                    <button type="button" class="metodo-pill-btn" data-metodo="Transferencia" onclick="seleccionarMetodoAbono('Transferencia')"><i class="fa-solid fa-building-columns"></i> Transferencia</button>
+                </div>
+
+                <div class="preview-saldo-box">
+                    <span style="color:#475569; font-weight:600;">Nuevo restante:</span>
+                    <strong id="previewNuevoRestante" class="mono-text" style="font-size:1rem; color:#059669;">$0.00</strong>
+                </div>
+
+                <div style="display:flex; gap:9px;">
+                    <button type="button" class="btn-custom-secondary" style="flex:1;" onclick="cerrarModalAbono()">Cancelar</button>
+                    <button type="submit" class="btn-custom-primary" style="flex:1.6;"><i class="fa-solid fa-circle-check"></i> Confirmar abono</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL DE RESGUARDO / ABANDONO
+         ========================================================= -->
+    <div id="modalAbandonoCaja" class="modal-backdrop-custom">
+        <div class="modal-abono-box">
+            <div class="modal-abono-header" style="background: linear-gradient(135deg, #991b1b, #dc2626);">
+                <div>
+                    <div style="font-size:0.7rem; opacity:0.9; text-transform:uppercase; letter-spacing:0.05em;">Resguardo • Producto en almacén</div>
+                    <div style="font-size:1.02rem; font-weight:800;">Orden <span id="abandonoModalFolio" class="mono-text">#000000</span></div>
+                </div>
+                <button type="button" class="modal-abono-close" onclick="cerrarModalAbandono()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-abono-body">
+                <p style="font-size:0.8rem; color:#334155; line-height:1.45; margin-top:0;">
+                    Vas a mover el equipo <strong id="abandonoModalEquipo">Equipo</strong> del cliente <strong id="abandonoModalCliente">Cliente</strong> a <strong>Resguardo / almacén</strong>.
+                </p>
+                <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:9px 11px; font-size:0.75rem; color:#991b1b; margin-bottom:12px;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Registra la evidencia de los avisos antes de moverlo.
+                </div>
+                <div class="form-group-custom">
+                    <label for="notasAbandonoModal">Nota de resguardo / ubicación *</label>
+                    <input type="text" id="notasAbandonoModal" class="form-control-custom" placeholder="Ej. Se avisó 3 veces por WhatsApp. Estante B-2." required>
+                </div>
+                <div style="display:flex; gap:9px; margin-top:12px;">
+                    <button type="button" class="btn-custom-secondary" style="flex:1;" onclick="cerrarModalAbandono()">Cancelar</button>
+                    <button type="button" id="btnConfirmarAbandono" class="btn-custom-primary" style="flex:1.5; background:#dc2626;">
+                        <i class="fa-solid fa-box-archive"></i> Mover a resguardo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL HISTORIAL DE CLIENTE
+         ========================================================= -->
+    <div id="modalHistorialCliente" class="modal-backdrop-custom">
+        <div class="modal-abono-box" style="max-width:720px;">
+            <div class="modal-abono-header">
+                <div>
+                    <div style="font-size:0.7rem; opacity:0.85; text-transform:uppercase; letter-spacing:0.05em;">Historial de visitas</div>
+                    <div id="tituloHistorialCliente" style="font-size:1.02rem; font-weight:800;">Cliente</div>
+                    <small id="resumenHistorialCliente" style="display:block;font-size:.7rem;opacity:.88;margin-top:3px;"></small>
+                </div>
+                <button type="button" class="modal-abono-close" onclick="cerrarHistorialCliente()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-abono-body">
+                <div style="max-height: 55vh; overflow-y:auto; border:1px solid var(--border-light); border-radius:9px;">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Folio</th>
+                                <th>Equipo</th>
+                                <th>Falla</th>
+                                <th>Estatus</th>
+                                <th style="text-align:right;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpoHistorialCliente"></tbody>
+                    </table>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:9px; margin-top:12px;">
+                    <button type="button" class="btn-custom-secondary" onclick="cerrarHistorialCliente()">Cerrar</button>
+                    <button type="button" id="btnReingresoHistorial" class="btn-custom-primary"><i class="fa-solid fa-rotate"></i> Registrar reingreso</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL STOCK BAJO (IMPRESIÓN)
+         ========================================================= -->
+    <div id="modalStockBajo" class="modal-backdrop-custom">
+        <div class="modal-abono-box stock-bajo-box">
+            <div class="modal-abono-header">
+                <div>
+                    <div style="font-size:0.7rem; opacity:0.85; text-transform:uppercase; letter-spacing:0.05em;">Vista previa</div>
+                    <div style="font-size:1.02rem; font-weight:800;">Stock bajo / agotado</div>
+                </div>
+                <button type="button" class="modal-abono-close" onclick="cerrarModalStockBajo()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-abono-body">
+                <div id="contenidoStockBajo">
+                    <p class="stock-bajo-resumen"><span id="resumenStockBajo"></span> <small id="fechaStockBajo"></small></p>
+                    <table class="table-custom stock-bajo-tabla">
+                        <thead>
+                            <tr><th>SKU</th><th>Pieza</th><th>Proveedor</th><th style="text-align:center;">Stock</th></tr>
+                        </thead>
+                        <tbody id="listaStockBajoImpresion"></tbody>
+                    </table>
+                    <div class="stock-bajo-pager" id="paginadorStockBajo"></div>
+                </div>
+                <div class="no-print stock-bajo-acciones">
+                    <button type="button" class="btn-custom-secondary" onclick="cerrarModalStockBajo()">Cerrar</button>
+                    <button type="button" class="btn-custom-primary" id="btnPdfStockBajo"><i class="fa-solid fa-file-pdf"></i> Descargar PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toastRecepcion" class="toast-notification">
+        <i class="fa-solid fa-circle-check" style="font-size:1.2rem; color:#93c5fd; margin-top:2px;"></i>
+        <div>
+            <strong id="toastTitulo" style="display:block; font-size:0.84rem; margin-bottom:2px;">¡Operación exitosa!</strong>
+            <span id="toastMensaje" style="font-size:0.77rem; color:#dbeafe; line-height:1.35; display:block;"></span>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL TICKET TÉRMICO
+         ========================================================= -->
+    <div id="modalTicket" class="modal" style="display:none; position:fixed; inset:0; background:rgba(15, 23, 42, 0.55); align-items:flex-start; justify-content:center; z-index:2000; overflow-y:auto; padding:24px 16px;">
+        <div id="contenidoTicket" style="background:white; padding:18px; border-radius:8px; width:100%; max-width:340px; margin:auto; font-family:'JetBrains Mono', monospace; color:#000; font-size:12px;">
+            <div style="text-align:center; margin-bottom:8px;">
+                <h3 style="margin:0; font-size:17px; letter-spacing:0.5px;">REPAIRFLOW</h3>
+                <p style="margin:2px 0; font-size:11px; color:#475569;">Centro de Servicio Técnico</p>
+                <hr style="border:none; border-top:1px dashed #000; margin:6px 0;">
+                <h4 style="margin:3px 0; font-size:12px;">COMPROBANTE DE RECEPCIÓN</h4>
+                <h2 id="ticketFolio" style="margin:4px 0; background:#ecfdf5; color:#065f46; padding:4px; font-size:19px; border-radius:4px;">#000000</h2>
+                <div id="ticketPrioridadBadge" style="display:none; margin-top:4px; font-size:11px; font-weight:800; padding:2px 8px; border:1.5px solid #000;"></div>
+            </div>
+
+            <div style="line-height:1.4;">
+                <p style="margin:2px 0;"><strong>Fecha:</strong> <span id="ticketFecha"></span></p>
+                <p style="margin:2px 0;"><strong>Cliente:</strong> <span id="ticketCliente"></span></p>
+                <p style="margin:2px 0;"><strong>Tel:</strong> <span id="ticketTelefono"></span></p>
+                <hr style="border:none; border-top:1px dashed #000; margin:6px 0;">
+                <p style="margin:2px 0;"><strong>Equipo:</strong> <span id="ticketEquipo"></span></p>
+                <p id="rowTicketSerie" style="margin:2px 0; display:none;"><strong>Serie/IMEI:</strong> <span id="ticketSerie"></span></p>
+                <p style="margin:2px 0;"><strong>Falla:</strong> <span id="ticketFalla"></span></p>
+                <p id="rowTicketObs" style="margin:2px 0; display:none;"><strong>Estado físico:</strong> <span id="ticketObservaciones"></span></p>
+                <p style="margin:2px 0;"><strong>Agenda:</strong> <span id="ticketCita"></span></p>
+                <hr style="border:none; border-top:1px dashed #000; margin:6px 0;">
+                <p style="margin:2px 0; display:flex; justify-content:space-between;"><span>Costo estimado:</span> <strong>$<span id="ticketCosto"></span></strong></p>
+                <p style="margin:2px 0; display:flex; justify-content:space-between;"><span>Anticipo (<span id="ticketMetodo">Efectivo</span>):</span> <strong>$<span id="ticketAnticipo"></span></strong></p>
+                <p style="margin:3px 0 0; padding-top:3px; border-top:1px solid #000; display:flex; justify-content:space-between; font-size:13px;"><span>RESTA POR PAGAR:</span> <strong>$<span id="ticketRestante"></span></strong></p>
+            </div>
+
+            <div style="text-align:center; margin-top:10px; padding-top:8px; border-top:1px dashed #000;">
+                <img id="ticketQrImg" src="" alt="QR Seguimiento" style="width:105px; height:105px; margin:0 auto 4px; display:block;">
+                <p style="margin:0; font-size:10px; font-weight:700;">Escanea para rastrear tu equipo</p>
+            </div>
+
+            <div style="text-align:center; margin-top:8px; font-size:10px; color:#334155; line-height:1.3;">
+                <p style="margin:2px 0; font-weight:700;">Conserva este ticket para recoger tu equipo.</p>
+                <p style="margin:4px 0 0; font-size:9px; text-align:justify; border-top:1px dashed #94a3b8; padding-top:4px;">
+                    <strong>POLÍTICA DE RESGUARDO:</strong> Después de 30 días naturales sin recoger el equipo se aplica almacenaje ($25 MXN/día). Pasados 90 días el taller podrá disponer del equipo para cubrir costos. No hay garantía en equipos mojados o previamente intervenidos.
+                </p>
+            </div>
+
+            <div style="margin-top:12px; padding-top:8px; border-top:1.5px dashed #000; text-align:center;">
+                <div style="font-size:9px; letter-spacing:1px; margin-bottom:4px;">✂ - - - ETIQUETA INTERNA EQUIPO - - - ✂</div>
+                <div style="border:1.5px solid #000; padding:5px; text-align:left; font-size:11px; line-height:1.35;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #000; padding-bottom:2px; margin-bottom:3px;">
+                        <strong id="talonFolio" style="font-size:15px;">#000000</strong>
+                        <span id="talonPrioridad" style="font-weight:800; font-size:10px;">NORMAL</span>
+                    </div>
+                    <div><strong>Cliente:</strong> <span id="talonCliente"></span></div>
+                    <div><strong>Equipo:</strong> <span id="talonEquipo"></span></div>
+                    <div><strong>Falla:</strong> <span id="talonFalla"></span></div>
+                </div>
+            </div>
+
+            <div class="no-print" style="margin-top:12px; display:flex; gap:8px; justify-content:center;">
+                <button type="button" onclick="window.print()" class="btn-custom-primary" style="padding:7px 14px; flex:1;"><i class="fa-solid fa-print"></i> Imprimir</button>
+                <button type="button" onclick="document.getElementById('modalTicket').style.display='none'" class="btn-custom-secondary" style="padding:7px 14px;">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <script src="script.js?v=20261209200203"></script>
+    <script src="reportes.js?v=20261209200203"></script>
+    <script src="recepcion.js?v=20261209200203"></script>
+    <script>
+        function cambiarPestanaRecepcion(idPestana) {
+            document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(idPestana)?.classList.add('active');
+            document.querySelector(`.nav-tab-btn[data-tab="${idPestana}"]`)?.classList.add('active');
+            if (idPestana === 'tab-caja' && typeof renderizarReporteVentas === 'function') {
+                renderizarReporteVentas();
+            }
+            if (idPestana === 'tab-clientes' && typeof renderizarClientes === 'function') {
+                renderizarClientes();
+            }
+            if (idPestana === 'tab-agenda' && typeof renderizarAgendaTecnicos === 'function') {
+                const pintarAgenda = () => renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
+                pintarAgenda();
+                // Relee las órdenes por si un ingeniero cambió su horario
+                if (typeof asegurarOrdenes === 'function') asegurarOrdenes(true).then(pintarAgenda);
+            }
+            if (idPestana === 'tab-pendientes' && typeof cargarEquiposListos === 'function') {
+                cargarEquiposListos();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const origSeleccionar = window.seleccionarHorarioCalendario;
+            window.seleccionarHorarioCalendario = function(nombre, fecha, hora, limite) {
+                if (typeof origSeleccionar === 'function') {
+                    origSeleccionar(nombre, fecha, hora, limite);
+                }
+                cambiarPestanaRecepcion('tab-recepcion');
+            };
+        });
+    </script>
+</body>
+</html>

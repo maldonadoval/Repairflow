@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RepairFlow - Panel de Administración</title>
+    
+    <!-- Favicon de Digital Processes -->
+    <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
+    
+    <link rel="stylesheet" href="dashboard-styles.css?v=20261209200203">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Librerías para Gráficas Profesionales y Exportación Excel Estilizada (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+
+    <style>
+        /* Estilos de pantalla para el Reporte Ejecutivo */
+        .report-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .report-kpi {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #1e40af;
+            border-radius: 9px;
+            padding: 12px 14px;
+        }
+        .report-kpi span {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+        }
+        .report-kpi strong {
+            display: block;
+            font-size: 1.25rem;
+            color: #0f172a;
+            margin-top: 4px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .report-charts-grid {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .chart-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .chart-box h4 {
+            font-size: 0.84rem;
+            color: #0f172a;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .chart-box h4 i {
+            color: #1e40af;
+        }
+        .btn-excel {
+            background-color: #15803d;
+            color: #ffffff;
+            border: 1px solid #15803d;
+            padding: 8px 15px;
+            border-radius: 7px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+            transition: all 0.18s ease;
+        }
+        .btn-excel:hover {
+            background-color: #166534;
+            border-color: #166534;
+            transform: translateY(-1px);
+        }
+        .narrativa-ejecutiva-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            font-size: 0.84rem;
+            line-height: 1.55;
+            color: #1e293b;
+        }
+        .solo-impresion {
+            display: none;
+        }
+
+        /* La descarga general conserva una vista previa breve y accionable. */
+        #modalReporteEjecutivo .report-kpi-grid {
+            grid-template-columns: minmax(0, 1fr);
+            max-width: 420px;
+        }
+        #modalReporteEjecutivo .report-kpi-oculto,
+        #modalReporteEjecutivo .exec-report-secondary,
+        #modalReporteEjecutivo .report-charts-grid {
+            display: none !important;
+        }
+        #modalReporteEjecutivo .report-kpi:not(:first-child) { display: none !important; }
+        #modalReporteEjecutivo .narrativa-ejecutiva-box p { margin: 6px 0 0; }
+
+        @media (max-width: 900px) {
+            .report-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+            .report-charts-grid { grid-template-columns: 1fr; }
+        }
+
+        /* =========================================================
+           FORMATO DE IMPRESIÓN / PDF EN BLANCO Y NEGRO EJECUTIVO
+           ========================================================= */
+        @media print {
+            @page {
+                size: letter portrait;
+                margin: 16mm 14mm;
+            }
+            html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .topbar, .sidebar, .content-area, .no-print,
+            #modalRefaccion, #modalGestionarOrden, #modalCambiarTecnico {
+                display: none !important;
+            }
+            #modalReporteEjecutivo {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                height: auto !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            #modalReporteEjecutivo .modal-box {
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+            }
+            /* Convertir todo a escala estricta Blanco y Negro */
+            #modalReporteEjecutivo * {
+                color: #000000 !important;
+                background-color: transparent !important;
+                box-shadow: none !important;
+                text-shadow: none !important;
+            }
+            .solo-impresion {
+                display: block !important;
+            }
+            .print-doc-header {
+                border-bottom: 2.5px solid #000000 !important;
+                padding-bottom: 10px !important;
+                margin-bottom: 14px !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: flex-end !important;
+            }
+            .report-kpi-grid {
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 8px !important;
+                margin-bottom: 14px !important;
+            }
+            .report-kpi {
+                border: 1.5px solid #000000 !important;
+                border-left: 4px solid #000000 !important;
+                border-radius: 0 !important;
+                padding: 8px 10px !important;
+            }
+            .narrativa-ejecutiva-box {
+                border: 1px solid #000000 !important;
+                border-radius: 0 !important;
+                padding: 10px 12px !important;
+                font-size: 9.5pt !important;
+                text-align: justify !important;
+                page-break-inside: avoid;
+            }
+            /* Ocultar gráficas en canvas para que el PDF sea texto limpio, formal y sin recortes */
+            .report-charts-grid {
+                display: none !important;
+            }
+            .table-responsive {
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            table.orders-table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                font-size: 8.5pt !important;
+                margin-bottom: 12px !important;
+                page-break-inside: auto;
+            }
+            table.orders-table tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            table.orders-table th {
+                border-top: 1.5px solid #000000 !important;
+                border-bottom: 1.5px solid #000000 !important;
+                font-weight: 800 !important;
+                padding: 6px 5px !important;
+                text-transform: uppercase !important;
+            }
+            table.orders-table td {
+                border-bottom: 0.75px solid #444444 !important;
+                padding: 5px !important;
+            }
+            .status, .badge-tag, .folio-chip {
+                border: 1px solid #000000 !important;
+                border-radius: 2px !important;
+                padding: 1px 5px !important;
+                font-weight: 700 !important;
+            }
+            .print-grid-1col {
+                display: block !important;
+            }
+            .print-firmas {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 40px !important;
+                margin-top: 34px !important;
+                page-break-inside: avoid;
+            }
+            .print-firma-linea {
+                border-top: 1.2px solid #000000 !important;
+                padding-top: 5px !important;
+                text-align: center !important;
+                font-size: 8.5pt !important;
+            }
+        }
+    </style>
+<link rel="stylesheet" href="rf-topbar.css?v=20261209200203">
+</head>
+<body>
+    <!-- Barra Superior -->
+    <header class="rf-topbar">
+        <div class="rf-topbar-brand">
+            <img src="logo-repairflow.png" alt="RepairFlow" class="rf-topbar-logo">
+            <span class="rf-topbar-slogan">El flujo perfecto para tus reparaciones</span>
+        </div>
+        <div class="rf-topbar-user">
+            <div class="rf-topbar-id"><span class="rf-topbar-name" id="userNameDisplay">Administrador</span><span class="rf-topbar-role">Administrador</span></div>
+            <a href="index.html" class="rf-topbar-logout" id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <!-- Navegación superior agrupada por área de trabajo -->
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <div class="nav-group">
+                    <span class="nav-group-label">Operación</span>
+                    <a href="#" class="nav-item active" data-tab="tab-admin"><i class="fa-solid fa-chart-pie"></i> <span>Resumen</span></a>
+                    <a href="#" class="nav-item" data-tab="tab-finanzas"><i class="fa-solid fa-chart-line"></i> <span>Finanzas</span></a>
+                </div>
+                <div class="nav-group">
+                    <span class="nav-group-label">Catálogo</span>
+                    <a href="#" class="nav-item" data-tab="tab-inventario"><i class="fa-solid fa-boxes-stacked"></i> <span>Stock</span></a>
+                    <a href="#" class="nav-item" data-tab="tab-proveedores"><i class="fa-solid fa-truck-fast"></i> <span>Proveedores</span></a>
+                </div>
+                <div class="nav-group">
+                    <span class="nav-group-label">Gestión</span>
+                    <a href="#" class="nav-item" data-tab="tab-clientes"><i class="fa-solid fa-users"></i> <span>Clientes</span></a>
+                    <a href="#" class="nav-item" data-tab="tab-tecnicos"><i class="fa-solid fa-users-gear"></i> <span>Técnicos</span></a>
+                    <a href="#" class="nav-item" data-tab="tab-configuracion"><i class="fa-solid fa-sliders"></i> <span>Configuración</span></a>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <span>RepairFlow · <strong>Digital Processes</strong></span>
+            </div>
+        </aside>
+
+        <!-- Área Central -->
+        <main class="content-area">
+
+            <!-- Pestaña 1: Panel Admin General -->
+            <div id="tab-admin" class="tab-content rf-fit active">
+                <div class="content-header">
+                    <div class="rf-welcome">
+                        <span class="rf-welcome-icon"><i class="fa-solid fa-hand-sparkles"></i></span>
+                        <span class="rf-welcome-text">¡Bienvenido(a), <strong id="adminNombreBienvenida">Administrador</strong>!</span>
+                        <span class="rf-welcome-role"><i class="fa-solid fa-shield-halved"></i> Administrador</span>
+                        <span class="rf-welcome-date" data-rf-fecha-hoy></span>
+                    </div>
+                </div>
+
+                <!-- Indicadores y reportes en una columna lateral compacta -->
+                <aside class="admin-summary-rail rf-rail">
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="resReporteFiltros">Últimos 7 días</b></p>
+                    <div class="resumen-cards">
+                        <div class="resumen-card resumen-card-accent">
+                            <span class="resumen-card-label"><i class="fa-solid fa-dollar-sign"></i> Ingresos<b id="resIngresosPeriodo" hidden></b></span>
+                            <strong class="mono-text" id="resIngresos">$0.00</strong>
+                            <small id="resIngresosSub">Cobrado de 0 órdenes filtradas</small>
+                        </div>
+                        <div class="resumen-card">
+                            <span class="resumen-card-label"><i class="fa-solid fa-clipboard-list"></i> Órdenes filtradas</span>
+                            <strong class="mono-text" id="resOrdenes">0</strong>
+                            <small id="resOrdenesSub">0 listas para entrega · 0 en proceso</small>
+                        </div>
+                        <button type="button" class="resumen-card resumen-card-link" id="resStockCard" data-ir-tab="tab-inventario" title="Ir a Stock">
+                            <span class="resumen-card-label"><i class="fa-solid fa-triangle-exclamation"></i> Alerta de stock</span>
+                            <strong class="mono-text" id="resStockBajo">0</strong>
+                            <small><span id="resStockSub">piezas con stock bajo</span> · Ver Stock <i class="fa-solid fa-arrow-right"></i></small>
+                        </button>
+                    </div>
+                    <section class="table-section report-options-card rf-rail-card rf-rail-grow" id="panelReporteGeneralAdmin">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-file-lines"></i> Reporte general</h3>
+                        </div>
+                        <div class="report-option-actions">
+                            <button type="button" id="btnDescargarExcelDesdeReporte" class="btn-secondary"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                            <button type="button" id="btnImprimirReportePreview" class="btn-secondary"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                        </div>
+                        <div id="opcionesReporteGeneralAdmin" hidden>
+                            <button type="button" id="btnAbrirReporteEjecutivo" hidden></button>
+                            <select id="filtroPeriodoReporte" hidden><option value="todo" selected>Según la tabla</option></select>
+                            <select id="filtroTecnicoReporteEjecutivo" hidden><option value="">Todos los técnicos</option></select>
+                            <p id="textoResumenReporteInline" hidden></p>
+                        </div>
+                    </section>
+                </aside>
+
+                <!-- Órdenes -->
+                <div class="admin-sections-grid">
+                    <section class="table-section main-table rf-main">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-clipboard-list"></i> Órdenes</h3>
+                            <small id="ordenesFiltradasResumen" style="color:#64748b; font-size:0.76rem;"></small>
+                        </div>
+
+                        <div class="filter-panel" style="margin-bottom: 14px;">
+                            <div class="filter-row">
+                                <div class="filter-field filter-grow">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="filtroOrdenesFolio" placeholder="Filtrar por folio..." aria-label="Filtrar órdenes por folio">
+                                </div>
+                                <input type="search" id="filtroOrdenesDispositivo" class="admin-filter" placeholder="Dispositivo / modelo..." aria-label="Filtrar por dispositivo">
+                                <select id="filtroOrdenesPeriodo" class="admin-filter" aria-label="Periodo de las órdenes">
+                                    <option value="hoy">Hoy</option>
+                                    <option value="semana" selected>Últimos 7 días</option>
+                                    <option value="mes">Este mes</option>
+                                    <option value="todo">Todo el historial</option>
+                                </select>
+                                <select id="filtroOrdenesTecnico" class="admin-filter" aria-label="Filtrar por técnico">
+                                    <option value="">Todos los técnicos</option>
+                                </select>
+                                <select id="filtroOrdenesEstatus" class="admin-filter" aria-label="Filtrar por estatus">
+                                    <option value="">Todos los estatus</option>
+                                    <option value="recibido">Recibido</option>
+                                    <option value="en proceso">En proceso</option>
+                                    <option value="listo">Listo para entrega</option>
+                                    <option value="entregado">Entregado</option>
+                                    <option value="cancelado">Cancelado</option>
+                                    <option value="abandonado">En resguardo</option>
+                                </select>
+                                <button type="button" class="btn-secondary" id="btnLimpiarFiltrosOrdenes">
+                                    <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Orden</th>
+                                        <th>Fecha</th>
+                                        <th>Cliente / equipo</th>
+                                        <th>Técnico</th>
+                                        <th>Estatus</th>
+                                        <th class="th-num">Costo</th>
+                                        <th>Detalles</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaOrdenesActivasAdmin">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination">
+                            <div id="paginadorOrdenesAdmin" aria-live="polite"></div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Pestaña 2: Inventario de Refacciones -->
+            <div id="tab-inventario" class="tab-content rf-fit">
+                <div class="filter-panel rf-toolbar">
+                    <div class="filter-row">
+                        <div class="filter-field filter-grow">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="buscar-refaccion" placeholder="Buscar por SKU, nombre o modelo..." aria-label="Buscar refacción">
+                        </div>
+                        <select id="filtro-categoria" class="admin-filter" aria-label="Filtrar por categoría">
+                            <option value="">Todas las categorías</option>
+                            <option value="Displays">Pantallas / Displays</option>
+                            <option value="Baterias">Baterías</option>
+                            <option value="CentrosCarga">Centros de Carga</option>
+                            <option value="Cristales">Cristales / Tapas</option>
+                            <option value="Componentes">Microcomponentes / ICs</option>
+                            <option value="Almacenamiento">Almacenamiento</option>
+                            <option value="Teclados">Teclados</option>
+                            <option value="Audio">Audio</option>
+                            <option value="Camaras">Cámaras</option>
+                            <option value="Refrigeracion">Refrigeración</option>
+                            <option value="FuentesPoder">Fuentes de poder</option>
+                            <option value="TarjetasExpansion">Tarjetas de expansión</option>
+                        </select>
+                        <select id="filtro-proveedor" class="admin-filter" aria-label="Filtrar por proveedor">
+                            <option value="">Todos los proveedores</option>
+                            <optgroup label="Proveedores del Sistema">
+                                <option value="FixParts">FixParts México</option>
+                                <option value="MovilTech">MovilTech Mayorista</option>
+                                <option value="ImportCell">ImportCell Directo</option>
+                                <option value="TechSupply">TechSupply Guadalajara</option>
+                                <option value="MicroSoldadura">MicroSoldadura Pro MX</option>
+                                <option value="RefaccionesExpress">Refacciones Express Norte</option>
+                                <option value="GlobalParts">GlobalParts LCD & Baterías</option>
+                            </optgroup>
+                            <optgroup label="Distribuidores Oficiales / Reales">
+                                <option value="iFixit">iFixit (OEM & Herramienta)</option>
+                                <option value="Mobo">Mobo Shop Mayorista</option>
+                                <option value="CellParts">CompuCell / CellParts México</option>
+                                <option value="Steren">Steren Electrónica</option>
+                                <option value="MercadoLibre">Mercado Libre / Importación Directa</option>
+                            </optgroup>
+                        </select>
+                        <select id="invEstado" class="admin-filter" aria-label="Filtrar por estado del stock">
+                            <option value="">Stock: todo</option>
+                            <option value="con">Con existencias</option>
+                            <option value="disponible">Disponible (más de 3)</option>
+                            <option value="bajo">Stock bajo (1 a 3)</option>
+                            <option value="agotado">Agotadas</option>
+                            <option value="inactivo">Inactivas</option>
+                        </select>
+                        <select id="invPeriodo" class="admin-filter" aria-label="Filtrar por fecha de alta">
+                            <option value="todo">Alta: todas</option>
+                            <option value="hoy">Alta: hoy</option>
+                            <option value="semana">Alta: últimos 7 días</option>
+                            <option value="mes">Alta: este mes</option>
+                            <option value="mes_anterior">Alta: mes anterior</option>
+                            <option value="anio">Alta: este año</option>
+                        </select>
+                        <select id="ordenInventarioAdmin" class="admin-filter" aria-label="Ordenar inventario">
+                            <option value="categoria_asc">Ordenar: categoría</option>
+                            <option value="nombre_asc">Ordenar: nombre</option>
+                            <option value="stock_asc">Ordenar: menor stock</option>
+                            <option value="stock_desc">Ordenar: mayor stock</option>
+                            <option value="proveedor_asc">Ordenar: proveedor</option>
+                            <option value="valor_desc">Ordenar: valor en stock</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="admin-table-report-layout rf-body rf-body-justa">
+                    <section class="table-section rf-main">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-list-ul"></i> Refacciones y componentes <small class="section-count"><b id="invTotalItems">0</b> refacciones</small></h3>
+                        </div>
+                        <div class="table-responsive">
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th>Refacción</th>
+                                    <th>Categoría</th>
+                                    <th>Existencias</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaInventario">
+                            </tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorInventarioAdmin"></div>
+                    </section>
+                    <div class="rf-rail">
+                    <div class="rf-rail-actions">
+                        <button class="btn-primary" id="btnAbrirModalRefaccion"><i class="fa-solid fa-plus"></i> Nueva refacción</button>
+                        <button type="button" class="btn-secondary rf-btn-alerta" id="btnVerStockBajoAdmin" title="Ver e imprimir refacciones con stock bajo">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Stock bajo <b id="invStockBajo">0</b>
+                        </button>
+                    </div>
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                    <section class="table-section rf-rail-card inv-valor-card">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-sack-dollar"></i> Valor del inventario</h3></div>
+                        <div class="inv-valor-filtros inv-valor-filtros-simple">
+                            <select id="invValorBase" class="admin-filter" aria-label="Valorar a precio de">
+                                <option value="compra">A precio de compra</option>
+                                <option value="venta">A precio de venta</option>
+                            </select>
+                            <span hidden><select id="invValorCategoria"><option value=""></option></select><select id="invValorProveedor"><option value=""></option></select><select id="invValorEstado"><option value=""></option></select></span>
+                        </div>
+                        <div class="inv-valor-total">
+                            <strong class="mono-text" id="invValorStock">$0.00</strong>
+                            <small id="invValorStockCorte">Calculando...</small>
+                        </div>
+                        <div class="inv-valor-detalle">
+                            <span><b class="mono-text" id="invValorUnidades">0</b> unidades</span>
+                            <span><b class="mono-text" id="invValorProductos">0</b> piezas</span>
+                            <span title="Diferencia entre precio de venta y de compra"><b class="mono-text" id="invValorMargen">$0</b> margen</span>
+                        </div>
+                    </section>                    <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-file-lines"></i> Reporte de stock</h3></div>
+                        <div id="opcionesReporteStockAdmin" class="report-option-actions">
+                            <button class="btn-secondary" id="btnExportarInventarioAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                            <button class="btn-secondary" id="btnImprimirInventarioAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                        </div>
+                    </aside>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña 3: Control de Técnicos -->
+            <div id="tab-tecnicos" class="tab-content rf-fit">
+                <div class="filter-panel rf-toolbar">
+                    <div class="filter-row">
+                        <div class="rf-segmented" role="tablist" aria-label="Vista de técnicos">
+                            <button type="button" class="active" role="tab" aria-selected="true" data-vista-tecnicos="personal"><i class="fa-solid fa-user-gear"></i> Personal y carga</button>
+                            <button type="button" role="tab" aria-selected="false" data-vista-tecnicos="carga"><i class="fa-solid fa-list-check"></i> Órdenes en taller</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rf-body rf-body-justa">
+                    <section class="table-section rf-main" data-panel-tecnicos="personal">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-user-gear"></i> Gestión de personal
+                                <i class="fa-solid fa-circle-info rf-help" title="Un técnico con movimientos (órdenes) solo puede desactivarse. La eliminación se permite únicamente cuando no tiene ninguna orden registrada."></i>
+                            </h3>
+                        </div>
+                        <div class="filter-row rf-section-filters">
+                            <input type="search" id="buscadorTecnicosAdmin" class="admin-filter" placeholder="Buscar técnico..." aria-label="Buscar técnico">
+                            <select id="filtroEstadoTecnicosAdmin" class="admin-filter" aria-label="Filtrar técnicos por estado">
+                                <option value="">Todos los técnicos</option>
+                                <option value="activo">Activos</option>
+                                <option value="inactivo">Inactivos</option>
+                            </select>
+                            <select id="ordenPersonalAdmin" class="admin-filter" aria-label="Ordenar técnicos">
+                                <option value="nombre_asc">Ordenar: nombre</option>
+                                <option value="ordenes_desc">Ordenar: más órdenes</option>
+                                <option value="activos">Ordenar: activos primero</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Estatus</th>
+                                        <th>Carga actual</th>
+                                        <th>Finalizadas</th>
+                                        <th>Detalle</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaGestionPersonal">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorTecnicosAdmin"></div>
+                    </section>
+
+                    <section class="table-section rf-main" data-panel-tecnicos="carga" hidden>
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-tasks"></i> Carga de trabajo <small id="cargaTrabajoResumen" class="rf-header-note"></small></h3>
+                        </div>
+                        <div class="filter-row rf-section-filters">
+                            <div class="filter-field filter-grow">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="filtroCargaBusqueda" placeholder="Buscar folio o equipo..." aria-label="Buscar en carga de trabajo">
+                            </div>
+                            <select id="filtroCargaTecnico" class="admin-filter" aria-label="Filtrar carga por técnico">
+                                <option value="">Todos los técnicos</option>
+                            </select>
+                            <select id="filtroCargaEstatus" class="admin-filter" aria-label="Filtrar carga por estatus">
+                                <option value="">Todos los estatus activos</option>
+                                <option value="recibido">Recibido</option>
+                                <option value="en proceso">En proceso</option>
+                                <option value="listo">Listo para entrega</option>
+                                <option value="sin asignar">Sin asignar</option>
+                            </select>
+                            <button type="button" class="btn-secondary" id="btnLimpiarFiltrosCarga" title="Limpiar filtros">
+                                <i class="fa-solid fa-filter-circle-xmark"></i>
+                            </button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Folio</th>
+                                        <th>Equipo</th>
+                                        <th>Técnico</th>
+                                        <th>Estatus</th>
+                                        <th>Más acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaCargaTrabajo">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorCargaAdmin"></div>
+                    </section>
+                    <div class="rf-rail">
+                        <div class="rf-rail-actions">
+                            <button type="button" class="btn-primary" onclick="window.location.href='index.html'"><i class="fa-solid fa-user-plus"></i> Registrar técnico</button>
+                        </div>
+                        <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Reporte según los filtros: <b data-rf-leyenda></b></p>
+                        <section class="table-section rf-rail-card">
+                            <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Equipo técnico</h3></div>
+                            <div class="rf-kpi-list">
+                                <div class="rf-kpi rf-kpi-row"><span><i class="fa-solid fa-user-check"></i> Técnicos activos</span><strong class="mono-text" id="numTecnicosActivos">0</strong></div>
+                                <div class="rf-kpi rf-kpi-row"><span><i class="fa-solid fa-laptop-medical"></i> Órdenes asignadas</span><strong class="mono-text" id="numOrdenesAsignadas">0</strong></div>
+                                <div class="rf-kpi rf-kpi-row rf-kpi-accent"><span><i class="fa-solid fa-check-double"></i> Completadas hoy</span><strong class="mono-text" id="numCompletadasHoy">0</strong></div>
+                            </div>
+                        </section>
+                        <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
+                            <div class="section-header-inline"><h3><i class="fa-solid fa-file-lines"></i> Reporte</h3></div>
+                            <div id="opcionesReportePersonalAdmin" class="report-option-actions" data-panel-tecnicos="personal">
+                                <button type="button" class="btn-secondary" id="btnExportarPersonalAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                                <button type="button" class="btn-secondary" id="btnImprimirPersonalAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                            </div>
+                            <div id="opcionesReporteCargaAdmin" class="report-option-actions" data-panel-tecnicos="carga" hidden>
+                                <button type="button" class="btn-secondary" id="btnExportarCargaAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                                <button type="button" class="btn-secondary" id="btnImprimirCargaAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                            </div>
+                        </aside>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña 4: Finanzas y pagos -->
+            <div id="tab-finanzas" class="tab-content rf-fit">
+                <div class="filter-panel rf-toolbar">
+                    <div class="filter-row">
+                        <div class="filter-field filter-grow">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="finBuscar" placeholder="Buscar folio o cliente..." aria-label="Buscar movimiento">
+                        </div>
+                        <select id="finPeriodo" class="admin-filter" aria-label="Periodo de finanzas">
+                            <option value="hoy">Hoy</option>
+                            <option value="semana" selected>Últimos 7 días</option>
+                            <option value="mes">Este mes</option>
+                            <option value="mes_anterior">Mes anterior</option>
+                            <option value="anio">Este año</option>
+                            <option value="todo">Histórico completo</option>
+                        </select>
+                        <select id="finMetodo" class="admin-filter" aria-label="Método de pago">
+                            <option value="">Todos los métodos</option>
+                            <option value="efectivo">Efectivo</option>
+                            <option value="tarjeta">Tarjeta</option>
+                            <option value="transfer">Transferencia</option>
+                        </select>
+                        <select id="finTipo" class="admin-filter" aria-label="Tipo de cobro">
+                            <option value="">Anticipos y liquidaciones</option>
+                            <option value="anticipo">Solo anticipos</option>
+                            <option value="liquidado">Solo liquidadas</option>
+                        </select>
+                        <select id="finTecnico" class="admin-filter" aria-label="Técnico"><option value="">Todos los técnicos</option></select>
+                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosFinanzas" title="Limpiar filtros">
+                            <i class="fa-solid fa-filter-circle-xmark"></i>
+                        </button>
+                        <button class="btn-secondary rf-toolbar-action" id="btnActualizarFinanzas"><i class="fa-solid fa-rotate"></i> Actualizar saldos</button>
+                    </div>
+                </div>
+
+                <!-- Movimientos financieros por orden -->
+                <div class="admin-table-report-layout rf-body rf-body-justa">
+                    <section class="table-section rf-main">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-money-bill-transfer"></i> Movimientos financieros</h3>
+                            <small id="finMostrando" class="rf-mostrando"></small>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Folio</th>
+                                        <th>Cliente / equipo</th>
+                                        <th>Método de pago</th>
+                                        <th>Tipo</th>
+                                        <th>Detalles</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaMovimientosFinancierosAdmin"></tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorMovimientosFinancierosAdmin"></div>
+                    </section>
+                    <div class="rf-rail">
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="finLeyenda">Últimos 7 días</b></p>
+                    <section class="table-section rf-rail-card">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Ingresos</h3></div>
+                        <div class="rf-kpi-list">
+                            <div class="rf-kpi rf-kpi-row">
+                                <span><i class="fa-solid fa-money-bill-wave"></i> Efectivo <small id="finanzasSubEfectivo">Cobros en efectivo</small></span>
+                                <strong class="mono-text" id="finanzasEfectivo">$0.00 MXN</strong>
+                            </div>
+                            <div class="rf-kpi rf-kpi-row">
+                                <span><i class="fa-solid fa-credit-card"></i> Tarjeta / transf. <small id="finanzasSubDigital">Pagos con tarjeta y transferencias</small></span>
+                                <strong class="mono-text" id="finanzasDigital">$0.00 MXN</strong>
+                            </div>
+                            <div class="rf-kpi rf-kpi-row rf-kpi-accent">
+                                <span><i class="fa-solid fa-vault"></i> Total <small id="finanzasSubTotal">0 órdenes registradas</small></span>
+                                <strong class="mono-text" id="finanzasTotal">$0.00 MXN</strong>
+                            </div>
+                        </div>
+                    </section>
+                    <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-file-lines"></i> Reporte financiero</h3></div>
+                        <div id="opcionesReporteFinanzasAdmin" class="report-option-actions rf-report-directo">
+                            <button type="button" class="btn-secondary" id="btnExportarExcelFinanzas"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                            <button type="button" class="btn-secondary" id="btnReporteFinanciero"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                        </div>
+                    </aside>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña 5: Configuración del Taller -->
+            <div id="tab-configuracion" class="tab-content">
+                <div class="content-header">
+                    <div>
+                        <h2>Configuración del Taller</h2>
+                    </div>
+                </div>
+
+                <div class="form-card">
+                    <h3 class="card-heading-indigo"><i class="fa-solid fa-building"></i> Datos de la Empresa / Taller</h3>
+                    <form class="config-form" id="formConfigTaller" style="margin-top: 15px;">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Nombre del Taller:</label>
+                                <input type="text" id="cfg-nombre" value="RepairFlow Taller Central" required>
+                            </div>
+                            <div class="form-group">
+                                <label>RFC / Identificación Fiscal:</label>
+                                <input type="text" id="cfg-rfc" value="DPR240315XX1" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Teléfono de Contacto:</label>
+                                <input type="text" id="cfg-telefono" value="+52 (664) 123-4567" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Correo Electrónico de Soporte:</label>
+                                <input type="email" id="cfg-correo" value="contacto@repairflow.com" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-primary" style="margin-top: 10px;"><i class="fa-solid fa-floppy-disk"></i> Guardar Cambios</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- =========================================================
+                 PESTAÑA: CLIENTES
+                 ========================================================= -->
+            <div id="tab-clientes" class="tab-content rf-fit">
+                <div class="filter-panel rf-toolbar">
+                    <div class="filter-row">
+                        <div class="filter-field filter-grow">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="buscadorClientesAdmin" placeholder="Buscar por nombre, teléfono o correo..." aria-label="Buscar cliente">
+                        </div>
+                        <select id="cliPeriodo" class="admin-filter" aria-label="Visitas">
+                            <option value="todo">Visitas: todo el historial</option>
+                            <option value="hoy">Visitas: hoy</option>
+                            <option value="semana" selected>Visitas: últimos 7 días</option>
+                            <option value="mes">Visitas: este mes</option>
+                            <option value="mes_anterior">Visitas: mes anterior</option>
+                            <option value="anio">Visitas: este año</option>
+                            <option value="rango">Rango de fechas...</option>
+                        </select>
+                        <span class="rf-rango-fechas" id="cliRango" hidden>
+                            <input type="date" id="cliDesde" class="admin-filter" aria-label="Desde">
+                            <input type="date" id="cliHasta" class="admin-filter" aria-label="Hasta">
+                        </span>                        <select id="cliTipo" class="admin-filter" aria-label="Tipo de cliente">
+                            <option value="">Todos los clientes</option>
+                            <option value="nuevos">Nuevos en el periodo</option>
+                            <option value="recurrentes">Recurrentes (2+ visitas)</option>
+                            <option value="con_saldo">Con saldo pendiente</option>
+                            <option value="al_corriente">Al corriente</option>
+                            <option value="sin_correo">Sin correo registrado</option>
+                        </select>
+                        <select id="cliEquipo" class="admin-filter" aria-label="Tipo de equipo"><option value="">Todo tipo de equipo</option></select>
+                        <select id="ordenClientesAdmin" class="admin-filter" aria-label="Ordenar clientes">
+                            <option value="ultima_desc">Ordenar: última visita</option>
+                            <option value="primera_desc">Ordenar: cliente más nuevo</option>
+                            <option value="nombre_asc">Ordenar: nombre (A-Z)</option>
+                            <option value="visitas_desc">Ordenar: más visitas</option>
+                            <option value="cobrado_desc">Ordenar: más cobrado</option>
+                            <option value="saldo_desc">Ordenar: mayor saldo</option>
+                        </select>
+                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosClientes" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+                    </div>
+                </div>
+
+                <div class="admin-clients-layout rf-body rf-body-justa">
+                    <section class="table-section rf-main">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-users"></i> Directorio de clientes</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Cliente</th>
+                                        <th>Teléfono</th>
+                                        <th class="th-num">Visitas</th>
+                                        <th>Última visita</th>
+                                        <th class="th-num">Saldo</th>
+                                        <th>Detalles</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaClientesAdmin"></tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorClientesAdmin"></div>
+                    </section>
+                    <div class="rf-rail">
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                    <section class="table-section rf-rail-card">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</h3></div>
+                        <div class="rf-kpi-grid rf-kpi-grid-2">
+                            <div class="rf-kpi">
+                                <span>Clientes</span>
+                                <strong class="mono-text" id="adminClientesTotal">0</strong>
+                            </div>
+                            <div class="rf-kpi">
+                                <span>Visitas</span>
+                                <strong class="mono-text" id="adminClientesVisitas">0</strong>
+                            </div>
+                            <div class="rf-kpi">
+                                <span>Nuevos</span>
+                                <strong class="mono-text" id="adminClientesNuevos">0</strong>
+                            </div>
+                            <div class="rf-kpi">
+                                <span>Cobrado</span>
+                                <strong class="mono-text" id="adminClientesCobrado">$0</strong>
+                            </div>
+                            <div class="rf-kpi rf-kpi-accent">
+                                <span><i class="fa-solid fa-hand-holding-dollar"></i> Saldo pendiente</span>
+                                <strong class="mono-text" id="adminClientesSaldo">$0.00</strong>
+                            </div>
+                        </div>
+                    </section>
+                    <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-file-lines"></i> Reporte de clientes</h3>
+                        </div>
+                        <div id="opcionesReporteClientesAdmin" class="report-option-actions">
+                            <button type="button" class="btn-secondary" id="btnExportarClientesAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                            <button type="button" class="btn-secondary" id="btnImprimirClientesAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                        </div>
+                    </aside>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =========================================================
+                 PESTAÑA: PROVEEDORES
+                 ========================================================= -->
+            <div id="tab-proveedores" class="tab-content rf-fit">
+                <div class="filter-panel rf-toolbar">
+                    <div class="filter-row">
+                        <div class="filter-field filter-grow">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="buscadorProveedoresAdmin" placeholder="Buscar proveedor..." aria-label="Buscar proveedor">
+                        </div>
+                        <select id="provCategoria" class="admin-filter" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+                        <select id="provEstado" class="admin-filter" aria-label="Estado del stock">
+                            <option value="">Cualquier stock</option>
+                            <option value="con">Con existencias</option>
+                            <option value="bajo">Con piezas en stock bajo</option>
+                            <option value="agotado">Con piezas agotadas</option>
+                            <option value="sin">Sin productos</option>
+                        </select>                        <select id="provPeriodo" class="admin-filter" aria-label="Alta de productos">
+                            <option value="todo">Alta de productos: todo</option>
+                            <option value="hoy">Alta: hoy</option>
+                            <option value="semana">Alta: últimos 7 días</option>
+                            <option value="mes">Alta: este mes</option>
+                            <option value="mes_anterior">Alta: mes anterior</option>
+                            <option value="anio">Alta: este año</option>
+                            <option value="rango">Rango de fechas...</option>
+                        </select>
+                        <span class="rf-rango-fechas" id="provRango" hidden>
+                            <input type="date" id="provDesde" class="admin-filter" aria-label="Desde">
+                            <input type="date" id="provHasta" class="admin-filter" aria-label="Hasta">
+                        </span>                        <select id="ordenProveedoresAdmin" class="admin-filter" aria-label="Ordenar proveedores">
+                            <option value="nombre_asc">Ordenar: nombre (A-Z)</option>
+                            <option value="productos_desc">Ordenar: más productos</option>
+                            <option value="unidades_desc">Ordenar: más unidades</option>
+                            <option value="valor_desc">Ordenar: mayor valor en stock</option>
+                            <option value="bajo_desc">Ordenar: más stock bajo</option>
+                        </select>
+                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosProveedores" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+                    </div>
+                </div>
+
+                <div class="admin-table-report-layout rf-body rf-body-justa">
+                    <section class="table-section rf-main">
+                        <div class="section-header-inline">
+                            <h3><i class="fa-solid fa-truck-fast"></i> Concentrado de proveedores</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Proveedor</th>
+                                        <th class="th-num">Productos</th>
+                                        <th class="th-num">Unidades</th>
+                                        <th class="th-num">Stock bajo</th>
+                                        <th>Detalle</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaProveedoresAdmin"></tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination" id="paginadorProveedoresAdmin"></div>
+                    </section>
+                    <div class="rf-rail">
+                    <div class="rf-rail-actions">
+                        <button type="button" class="btn-primary" id="btnAgregarProveedorAdmin"><i class="fa-solid fa-plus"></i> Agregar proveedor</button>
+                    </div>
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                    <section class="table-section rf-rail-card">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</h3></div>
+                        <div class="rf-kpi-grid">
+                            <div class="rf-kpi">
+                                <span><i class="fa-solid fa-truck-fast"></i> Proveedores</span>
+                                <strong class="mono-text" id="provResumenTotal">0</strong>
+                            </div>
+                            <div class="rf-kpi">
+                                <span><i class="fa-solid fa-microchip"></i> Productos</span>
+                                <strong class="mono-text" id="provResumenProductos">0</strong>
+                            </div>
+                            <div class="rf-kpi">
+                                <span><i class="fa-solid fa-cubes"></i> Unidades</span>
+                                <strong class="mono-text" id="provResumenUnidades">0</strong>
+                            </div>                            <div class="rf-kpi">
+                                <span><i class="fa-solid fa-arrow-trend-down"></i> Stock bajo</span>
+                                <strong class="mono-text" id="provResumenBajo">0</strong>
+                            </div>
+                            <div class="rf-kpi rf-kpi-accent">
+                                <span><i class="fa-solid fa-sack-dollar"></i> Valor</span>
+                                <strong class="mono-text" id="provResumenValor">$0.00</strong>
+                            </div>
+                        </div>
+                    </section>
+                    <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-file-lines"></i> Reporte de proveedores</h3></div>
+                        <div id="opcionesReporteProveedoresAdmin" class="report-option-actions">
+                            <button type="button" class="btn-secondary" id="btnExportarProveedoresAdmin"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                            <button type="button" class="btn-secondary" id="btnImprimirProveedoresAdmin"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                        </div>
+                    </aside>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =========================================================
+                 PESTAÑA: REPORTES CON FILTROS Y EXPORTACIÓN
+                 ========================================================= -->
+            <div id="tab-reportes" class="tab-content" hidden>
+                <div class="content-header">
+                    <div>
+                        <h2>Reportes</h2>
+                        <p class="subtitle">Filtra órdenes, cobros y saldos; exporta todo a Excel o imprime el reporte.</p>
+                    </div>
+                    <div class="action-buttons">
+                        <button type="button" class="btn-secondary" id="btnActualizarReportes">
+                            <i class="fa-solid fa-rotate"></i> Actualizar
+                        </button>
+                        <button type="button" class="btn-secondary" id="btnExportarReporteAdmin">
+                            <i class="fa-solid fa-file-excel"></i> Exportar todo (Excel)
+                        </button>
+                        <button type="button" class="btn-secondary" id="btnImprimirReporteAdmin">
+                            <i class="fa-solid fa-print"></i> Imprimir
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filter-panel">
+                    <div class="filter-row">
+                        <div class="filter-field filter-grow">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="repBusqueda" placeholder="Buscar por folio, cliente o equipo..." aria-label="Buscar en reportes">
+                        </div>
+                        <select id="repPeriodo" class="admin-filter" aria-label="Periodo">
+                            <option value="hoy">Hoy</option>
+                            <option value="semana">Últimos 7 días</option>
+                            <option value="mes" selected>Este mes</option>
+                            <option value="anio">Este año</option>
+                            <option value="todo">Histórico completo</option>
+                            <option value="periodo">Personalizado</option>
+                        </select>
+                        <select id="repOrden" class="admin-filter" aria-label="Ordenar reportes">
+                            <option value="fecha_desc">Ordenar: más reciente</option>
+                            <option value="fecha_asc">Ordenar: más antiguo</option>
+                            <option value="folio_asc">Ordenar: folio</option>
+                            <option value="cliente_asc">Ordenar: cliente (A-Z)</option>
+                            <option value="costo_desc">Ordenar: mayor costo</option>
+                            <option value="saldo_desc">Ordenar: mayor saldo</option>
+                        </select>
+                    </div>
+                    <details class="filter-advanced">
+                        <summary><i class="fa-solid fa-sliders"></i> Filtros avanzados <i class="fa-solid fa-chevron-down chev"></i></summary>
+                        <div class="filter-advanced-grid">
+                            <div class="filter-field-group">
+                                <label for="repDesde">Desde</label>
+                                <input type="date" id="repDesde">
+                            </div>
+                            <div class="filter-field-group">
+                                <label for="repHasta">Hasta</label>
+                                <input type="date" id="repHasta">
+                            </div>
+                            <div class="filter-field-group">
+                                <label for="repTecnico">Técnico</label>
+                                <select id="repTecnico" class="admin-filter">
+                                    <option value="">Todos los técnicos</option>
+                                </select>
+                            </div>
+                            <div class="filter-field-group">
+                                <label for="repEstatus">Estatus</label>
+                                <select id="repEstatus" class="admin-filter">
+                                    <option value="">Todos los estatus</option>
+                                    <option value="recibido">Recibido</option>
+                                    <option value="en proceso">En proceso</option>
+                                    <option value="listo">Listo para entrega</option>
+                                    <option value="entregado">Entregado</option>
+                                    <option value="abandonado">Resguardo / abandonado</option>
+                                </select>
+                            </div>
+                            <div class="filter-field-group">
+                                <label for="repPrioridad">Prioridad</label>
+                                <select id="repPrioridad" class="admin-filter">
+                                    <option value="">Todas</option>
+                                    <option value="normal">Normal</option>
+                                    <option value="urgente">Urgente</option>
+                                    <option value="garantia">Garantía / reingreso</option>
+                                </select>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-top"><h3>Órdenes</h3><span class="metric-icon icon-indigo"><i class="fa-solid fa-clipboard-list"></i></span></div>
+                        <p class="metric-number mono-text" id="repKpiOrdenes">0</p>
+                        <span class="metric-sub">En el filtro actual</span>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-top"><h3>Cotizado</h3><span class="metric-icon icon-indigo"><i class="fa-solid fa-file-invoice-dollar"></i></span></div>
+                        <p class="metric-number mono-text" id="repKpiCotizado">$0.00</p>
+                        <span class="metric-sub">Total de las órdenes</span>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-top"><h3>Cobrado</h3><span class="metric-icon icon-success"><i class="fa-solid fa-hand-holding-dollar"></i></span></div>
+                        <p class="metric-number mono-text" id="repKpiCobrado">$0.00</p>
+                        <span class="metric-sub">Pagos registrados</span>
+                    </div>
+                    <div class="metric-card alert-card">
+                        <div class="metric-top"><h3>Saldo por cobrar</h3><span class="metric-icon icon-danger"><i class="fa-solid fa-coins"></i></span></div>
+                        <p class="metric-number text-alert mono-text" id="repKpiSaldo">$0.00</p>
+                        <span class="metric-sub">Pendiente de liquidar</span>
+                    </div>
+                </div>
+
+                <details class="payment-breakdown compact-breakdown">
+                    <summary class="payment-breakdown-head">
+                        <span><i class="fa-solid fa-wallet"></i> Desglose de cobros</span>
+                        <small>Ver métodos de pago del filtro actual <i class="fa-solid fa-chevron-down"></i></small>
+                    </summary>
+                    <div class="payment-items">
+                        <div class="pay-item">
+                            <span>Efectivo</span>
+                            <strong class="mono-text" id="repKpiEfectivo">$0.00</strong>
+                        </div>
+                        <div class="pay-item">
+                            <span>Tarjeta</span>
+                            <strong class="mono-text" id="repKpiTarjeta">$0.00</strong>
+                        </div>
+                        <div class="pay-item">
+                            <span>Transferencia</span>
+                            <strong class="mono-text" id="repKpiTransferencia">$0.00</strong>
+                        </div>
+                        <div class="pay-item">
+                            <span>Ticket promedio</span>
+                            <strong class="mono-text" id="repKpiTicket">$0.00</strong>
+                        </div>
+                    </div>
+                </details>
+
+                <section class="table-section" style="margin-top: 16px;">
+                    <div class="section-header-inline">
+                        <h3><i class="fa-solid fa-table-list"></i> Detalle de órdenes</h3>
+                        <small id="repResumenFiltros" style="color:#64748b; font-size:0.76rem;"></small>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th>Orden</th>
+                                    <th>Cliente / equipo</th>
+                                    <th>Estatus</th>
+                                    <th>Cobrado</th>
+                                    <th>Detalle</th>
+                                </tr>
+                            </thead>
+                                <tbody id="tablaReportesAdmin"></tbody>
+                            </table>
+                        </div>
+                        <div class="preview-pagination">
+                            <div id="paginadorReportesAdmin" aria-live="polite"></div>
+                        </div>
+                    </section>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- =========================================================
+         MODAL DE REPORTE EJECUTIVO GENERAL (VISTA PANTALLA + PDF B/N)
+         ========================================================= -->
+    <div id="modalReporteEjecutivo" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.65); align-items:center; justify-content:center; z-index:1100;">
+        <div class="modal-box" style="max-width:1050px; max-height:92vh; overflow-y:auto;">
+            
+            <!-- Encabezado Exclusivo para Documento Impreso / PDF en Blanco y Negro -->
+            <div class="solo-impresion print-doc-header">
+                <div>
+                    <div style="font-size: 8pt; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;">DIGITAL PROCESSES S.A. DE C.V. • SISTEMA REPAIRFLOW</div>
+                    <h1 style="margin: 3px 0; font-size: 16pt; font-weight: 800;">INFORME EJECUTIVO GENERAL DE OPERACIONES</h1>
+                    <div id="printEmpresaInfo" style="font-size: 8.5pt;">RepairFlow Taller Central • RFC: DPR240315XX1 • Tel: +52 (664) 123-4567</div>
+                </div>
+                <div style="text-align: right; font-size: 8.5pt;">
+                    <div><strong>Periodo:</strong> <span id="printPeriodoTexto">Histórico Completo</span></div>
+                    <div><strong>Fecha emisión:</strong> <span id="printFechaTexto"></span></div>
+                    <div><strong>Emitido por:</strong> <span id="printUsuarioTexto">Administración</span></div>
+                </div>
+            </div>
+
+            <!-- Encabezado de Pantalla (se oculta al imprimir PDF) -->
+            <div class="no-print" style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; padding:3px 9px; border-radius:6px; font-size:0.72rem; font-weight:700;">VISTA PREVIA</span>
+                        <span id="reporteFechaGeneracion" class="mono-text" style="font-size:0.75rem; color:#64748b;"></span>
+                    </div>
+                    <h3 style="margin:6px 0 2px 0; color:#0f172a; font-size:1.25rem; font-weight:800;">Vista previa</h3>
+                    <small style="color:#475569;">RepairFlow Taller Central • Digital Processes S.A. de C.V.</small>
+                </div>
+
+                <button type="button" id="btnCerrarModalReporte" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#64748b; padding:0 6px;">×</button>
+            </div>
+
+            <div id="reportePreviewVacio" class="report-preview-empty">Selecciona un periodo para generar la vista previa del reporte.</div>
+            <div id="reportePreviewContenedor" style="display:none;">
+            <!-- Resumen de vista previa -->
+            <div class="report-kpi-grid">
+                <div class="report-kpi">
+                    <span>Ganancias / Ingresos Totales</span>
+                    <strong id="repIngresosTotales" style="color:#1e40af;">$0.00</strong>
+                    <small id="repDesglosePagos" style="font-size:0.71rem; color:#64748b;">Efectivo: $0 | Digital: $0</small>
+                </div>
+                <div class="report-kpi" style="border-left-color:#2563eb;">
+                    <span>Técnico destacado</span>
+                    <strong id="repTopIngeniero" style="font-size:1rem; font-family:'Plus Jakarta Sans',sans-serif;">Sin datos</strong>
+                    <small id="repTopIngenieroDetalle" style="font-size:0.71rem; color:#64748b;">Más órdenes finalizadas</small>
+                </div>
+                <div class="report-kpi" style="border-left-color:#d97706;">
+                    <span>Valor Inventario / Alertas</span>
+                    <strong id="repValorInventario">$0.00</strong>
+                    <small id="repAlertasStockDetalle" style="font-size:0.71rem; color:#dc2626;">0 piezas bajo stock</small>
+                </div>
+            </div>
+
+            <!-- Resumen Ejecutivo Redactado (Texto analítico formal para pantalla y PDF B/N) -->
+            <div class="narrativa-ejecutiva-box" id="reporteResumenNarrativo">
+                Generando análisis ejecutivo de operaciones...
+            </div>
+            </div>
+
+            <!-- Gráficas Estadísticas (solo en pantalla) -->
+            <div class="report-charts-grid exec-report-secondary">
+                <div class="chart-box">
+                    <h4><i class="fa-solid fa-chart-area"></i> Ingresos Generados por Fecha ($ MXN)</h4>
+                    <div style="height:220px; position:relative;">
+                        <canvas id="graficaIngresosReporte"></canvas>
+                    </div>
+                </div>
+                <div class="chart-box">
+                    <h4><i class="fa-solid fa-user-gear"></i> Rendimiento y Efectividad por Ingeniero</h4>
+                    <div style="height:220px; position:relative;">
+                        <canvas id="graficaIngenierosReporte"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla 1: Ranking de Ingenieros y Técnicos -->
+            <div class="exec-report-secondary" style="margin-bottom:16px;">
+                <h4 style="font-size:0.9rem; color:#0f172a; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <i class="fa-solid fa-trophy no-print" style="color:#1e40af;"></i> 1. Productividad y Efectividad por Ingeniero
+                </h4>
+                <div class="table-responsive">
+                    <table class="orders-table">
+                        <thead>
+                            <tr>
+                                <th>Ingeniero / Técnico</th>
+                                <th>Rol</th>
+                                <th>Total Asignadas</th>
+                                <th>Finalizadas</th>
+                                <th>En Proceso</th>
+                                <th>Ingresos Generados</th>
+                                <th>% Efectividad</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaReporteIngenieros"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Resumen de inventario crítico -->
+            <div class="exec-report-secondary" style="margin-bottom:16px;">
+                <h4 style="font-size:0.9rem; color:#0f172a; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <i class="fa-solid fa-boxes-stacked no-print" style="color:#1e40af;"></i> Inventario crítico
+                </h4>
+                <div class="table-responsive">
+                    <table class="orders-table">
+                        <thead><tr><th>SKU</th><th>Refacción</th><th>Stock</th><th>Valor</th></tr></thead>
+                        <tbody id="tablaReporteStock"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tabla 4: Detalle de Órdenes de Servicio -->
+            <div class="exec-report-secondary" style="margin-bottom:16px;">
+                <h4 style="font-size:0.9rem; color:#0f172a; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <i class="fa-solid fa-screwdriver-wrench no-print" style="color:#1e40af;"></i> 4. Detalle de Órdenes de Servicio del Periodo
+                </h4>
+                <div class="table-responsive" style="max-height:220px; overflow-y:auto;">
+                    <table class="orders-table">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Fecha</th>
+                                <th>Cliente</th>
+                                <th>Dispositivo</th>
+                                <th>Ingeniero</th>
+                                <th>Anticipo</th>
+                                <th>Costo Total</th>
+                                <th>Estatus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaReporteOrdenesDetalle"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tabla 5: Bitácora Detallada de Actividades de la Empresa -->
+            <div class="exec-report-secondary">
+                <h4 style="font-size:0.9rem; color:#0f172a; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <i class="fa-solid fa-list-check no-print" style="color:#1e40af;"></i> 5. Bitácora Detallada de Actividades del Taller
+                </h4>
+                <div class="table-responsive" style="max-height:240px; overflow-y:auto;">
+                    <table class="orders-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha y Hora</th>
+                                <th>Folio</th>
+                                <th>Usuario</th>
+                                <th>Actividad / Acción</th>
+                                <th>Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaReporteActividades"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pie de Firmas (visible al imprimir PDF en Blanco y Negro) -->
+            <div class="solo-impresion print-firmas">
+                <div class="print-firma-linea">
+                    <strong>Elaboró / Administración General</strong><br>
+                    RepairFlow Taller Central
+                </div>
+                <div class="print-firma-linea">
+                    <strong>Vo.Bo. Dirección / Gerencia</strong><br>
+                    Digital Processes S.A. de C.V.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Agregar / Editar Refacción -->
+    <div id="modalRefaccion" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1000;">
+        <div class="modal-box" style="max-width:500px;">
+            <div class="modal-header-indigo">
+                <h3 id="tituloModalRefaccion">+ Agregar Nueva Refacción</h3>
+            </div>
+            <form id="formNuevaRefaccion" style="display:flex; flex-direction:column; gap:12px;">
+                <input type="hidden" id="ref-id-editar">
+                
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>SKU</label>
+                    <input type="text" id="ref-sku" placeholder="Ej. PANT-IP13-ORIG" required class="mono-text">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Descripción de la Refacción</label>
+                    <input type="text" id="ref-nombre" placeholder="Ej. Pantalla Completa iPhone 13 OLED" required>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Categoría</label>
+                        <select id="ref-categoria" required>
+                            <option value="">Selecciona una categoría...</option>
+                            <option value="Displays">Pantallas / Displays</option>
+                            <option value="Baterias">Baterías</option>
+                            <option value="CentrosCarga">Centros de Carga</option>
+                            <option value="Cristales">Cristales / Tapas</option>
+                            <option value="Componentes">Microcomponentes / ICs</option>
+                            <option value="Almacenamiento">Almacenamiento</option>
+                            <option value="Teclados">Teclados</option>
+                            <option value="Audio">Audio</option>
+                            <option value="Camaras">Cámaras</option>
+                            <option value="Refrigeracion">Refrigeración</option>
+                            <option value="FuentesPoder">Fuentes de poder</option>
+                            <option value="TarjetasExpansion">Tarjetas de expansión</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Stock Actual</label>
+                        <input type="number" id="ref-stock" placeholder="0" required class="mono-text">
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Proveedor</label>
+                        <select id="ref-proveedor" required>
+                            <option value="">Selecciona un proveedor...</option>
+                            <optgroup label="Proveedores del Sistema">
+                                <option value="FixParts">FixParts México</option>
+                                <option value="MovilTech">MovilTech Mayorista</option>
+                                <option value="ImportCell">ImportCell Directo</option>
+                                <option value="TechSupply">TechSupply Guadalajara</option>
+                                <option value="MicroSoldadura">MicroSoldadura Pro MX</option>
+                                <option value="RefaccionesExpress">Refacciones Express Norte</option>
+                                <option value="GlobalParts">GlobalParts LCD & Baterías</option>
+                            </optgroup>
+                            <optgroup label="Distribuidores Oficiales / Reales">
+                                <option value="iFixit">iFixit (OEM & Herramienta)</option>
+                                <option value="Mobo">Mobo Shop Mayorista</option>
+                                <option value="CellParts">CompuCell / CellParts México</option>
+                                <option value="Steren">Steren Electrónica</option>
+                                <option value="MercadoLibre">Mercado Libre / Importación Directa</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Compatibilidad</label>
+                        <input type="text" id="ref-compatibilidad" placeholder="Ej. iPhone 13 / iPhone 13 Mini">
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Precio Compra ($)</label>
+                        <input type="number" step="0.01" id="ref-precio-compra" placeholder="0.00" class="mono-text">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Precio Venta / Taller ($)</label>
+                        <input type="number" step="0.01" id="ref-precio-venta" placeholder="0.00" class="mono-text">
+                    </div>
+                </div>
+                
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px; padding-top:12px; border-top:1px solid #e2e8f0;">
+                    <button type="button" id="btnCerrarModalRefaccion" class="btn-secondary">Cancelar</button>
+                    <button type="submit" id="btnGuardarRefaccion" class="btn-primary">Guardar Refacción</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Cambiar Técnico Responsable -->
+    <div id="modalCambiarTecnico" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1000;">
+        <div class="modal-box" style="max-width:440px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
+                <h3 style="margin:0; color:#0f172a; font-size:1.05rem;">Reasignar Técnico <span id="cambiarTecFolio" class="mono-text" style="color:#1e40af;">#000000</span></h3>
+                <button type="button" id="btnCerrarModalCambiarTec" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#64748b;">×</button>
+            </div>
+
+            <p id="cambiarTecInfoEquipo" style="font-size:0.82rem; color:#475569; margin-bottom:14px;">Equipo: -</p>
+
+            <div class="form-group" style="margin-bottom:16px;">
+                <label for="selectNuevoTecnico">Selecciona el nuevo Técnico o Ingeniero:</label>
+                <select id="selectNuevoTecnico">
+                    <option value="">Cargando técnicos...</option>
+                </select>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" id="btnCancelarCambiarTec" class="btn-secondary">Cancelar</button>
+                <button type="button" id="btnGuardarNuevoTecnico" class="btn-primary">Guardar Asignación</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODALES DE GESTIÓN ADMINISTRATIVA (STOCK BAJO, CLIENTES, PROVEEDORES)
+         ========================================================= -->
+    <div id="modalStockBajoAdmin" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1050;">
+        <div class="modal-box" style="max-width:900px; max-height:90vh; overflow-y:auto;">
+            <div class="admin-modal-head">
+                <div>
+                    <h3><i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Refacciones con stock bajo</h3>
+                    <small id="adminStockBajoResumen">Piezas por reordenar.</small>
+                </div>
+                <button type="button" class="admin-modal-close" id="btnCerrarStockBajoAdmin" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="admin-modal-actions">
+                <button type="button" class="btn-secondary" id="btnImprimirStockBajoAdmin"><i class="fa-solid fa-print"></i> Imprimir listado</button>
+            </div>
+            <div class="table-responsive">
+                <table class="orders-table">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Refacción</th>
+                            <th>Categoría</th>
+                            <th>Proveedor</th>
+                            <th>Stock</th>
+                            <th>Sugerido</th>
+                            <th>P. Compra</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminListaStockBajo"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalHistorialClienteAdmin" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1050;">
+        <div class="modal-box" style="max-width:980px; max-height:90vh; overflow-y:auto;">
+            <div class="admin-modal-head">
+                <div>
+                    <h3 id="adminHistorialClienteTitulo"><i class="fa-solid fa-clock-rotate-left"></i> Historial del cliente</h3>
+                    <small id="adminHistorialClienteResumen"></small>
+                </div>
+                <button type="button" class="admin-modal-close" id="btnCerrarHistorialClienteAdmin" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="admin-modal-actions">
+                <button type="button" class="btn-secondary" id="btnImprimirHistorialClienteAdmin"><i class="fa-solid fa-print"></i> Imprimir historial</button>
+            </div>
+            <div class="table-responsive">
+                <table class="orders-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Folio</th>
+                            <th>Equipo / Servicio</th>
+                            <th>Técnico</th>
+                            <th>Estatus</th>
+                            <th>Costo</th>
+                            <th>Cobrado</th>
+                            <th>Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminHistorialClienteTabla"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalProductosProveedorAdmin" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1050;">
+        <div class="modal-box" style="max-width:980px; max-height:90vh; overflow-y:auto;">
+            <div class="admin-modal-head">
+                <div>
+                    <h3 id="adminProvModalTitulo"><i class="fa-solid fa-truck-fast"></i> Productos del proveedor</h3>
+                    <small id="adminProvModalResumen"></small>
+                </div>
+                <button type="button" class="admin-modal-close" id="btnCerrarProvProductosAdmin" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="admin-modal-actions">
+                <button type="button" class="btn-secondary" id="btnImprimirProvProductos"><i class="fa-solid fa-print"></i> Imprimir productos</button>
+            </div>
+            <div class="table-responsive">
+                <table class="orders-table">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Compatibilidad</th>
+                            <th>Stock</th>
+                            <th>P. Compra</th>
+                            <th>P. Venta</th>
+                            <th>Estatus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminProvModalTabla"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalCargaTecnicoAdmin" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1050;">
+        <div class="modal-box carga-modal-box">
+            <div class="admin-modal-head">
+                <div>
+                    <h3 id="cargaModalTitulo"><i class="fa-solid fa-list-check"></i> Carga del técnico</h3>
+                    <small id="cargaModalResumen"></small>
+                </div>
+                <button type="button" class="admin-modal-close" data-cerrar-carga aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="carga-modal-filtros" id="cargaModalFiltros">
+                <div class="filter-field carga-filtro-buscar">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="cargaFiltroBuscar" placeholder="Folio, equipo, cliente o falla..." aria-label="Buscar en la carga">
+                </div>
+                <select id="cargaFiltroAlcance" class="admin-filter" aria-label="Órdenes a mostrar">
+                    <option value="activas">Activas en taller</option>
+                    <option value="finalizadas">Finalizadas / entregadas</option>
+                    <option value="todas">Todas sus órdenes</option>
+                </select>
+                <select id="cargaFiltroEstatus" class="admin-filter" aria-label="Estatus"><option value="">Todos los estatus</option></select>
+                <select id="cargaFiltroPrioridad" class="admin-filter" aria-label="Prioridad">
+                    <option value="">Toda prioridad</option>
+                    <option value="urgente">Urgente</option>
+                    <option value="normal">Normal</option>
+                    <option value="garantia">Garantía / reingreso</option>
+                </select>
+                <select id="cargaFiltroCita" class="admin-filter" aria-label="Fecha de cita">
+                    <option value="">Cualquier fecha</option>
+                    <option value="hoy">Cita hoy</option>
+                    <option value="semana">Próximos 7 días</option>
+                    <option value="vencidas">Cita vencida</option>
+                    <option value="sin">Sin cita</option>
+                </select>
+                <select id="cargaFiltroTipo" class="admin-filter" aria-label="Tipo de equipo"><option value="">Todo tipo de equipo</option></select>
+                <select id="cargaFiltroOrden" class="admin-filter" aria-label="Ordenar">
+                    <option value="cita">Ordenar: cita más próxima</option>
+                    <option value="reciente">Ordenar: ingreso más reciente</option>
+                    <option value="prioridad">Ordenar: urgentes primero</option>
+                </select>
+                <button type="button" class="btn-secondary" id="cargaFiltroLimpiar" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
+            </div>
+            <div id="cargaModalChips" class="carga-modal-chips"></div>
+            <table class="orders-table carga-modal-tabla">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Equipo</th>
+                        <th>Estatus</th>
+                        <th>Cita</th>
+                    </tr>
+                </thead>
+                <tbody id="cargaModalTabla"></tbody>
+            </table>
+            <div id="cargaModalPaginador" class="carga-modal-pager"></div>
+            <div class="carga-modal-reporte">
+                <p class="rf-leyenda-filtros"><i class="fa-solid fa-circle-info"></i> El reporte usa los filtros y el contador elegidos arriba.</p>
+                <div class="carga-modal-reporte-btns">
+                    <button type="button" class="btn-secondary" id="btnExcelCargaModal"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                    <button type="button" class="btn-secondary" id="btnPdfCargaModal"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalAgregarProveedorAdmin" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.55); align-items:center; justify-content:center; z-index:1050;">
+        <div class="modal-box" style="max-width:480px;">
+            <div class="admin-modal-head">
+                <div>
+                    <h3><i class="fa-solid fa-truck-fast"></i> Agregar proveedor</h3>
+                    <small>El catálogo de proveedores se guarda en este navegador. Al asignarlo a una refacción, el proveedor queda guardado con el producto.</small>
+                </div>
+                <button type="button" class="admin-modal-close" id="btnCerrarAgregarProveedorAdmin" aria-label="Cerrar">&times;</button>
+            </div>
+            <form id="formAgregarProveedorAdmin">
+                <div class="form-group">
+                    <label for="nuevoProveedorAdmin">Nombre del proveedor</label>
+                    <input type="text" id="nuevoProveedorAdmin" maxlength="100" placeholder="Ej. Refacciones del Norte" required>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" class="btn-secondary" id="btnCancelarAgregarProveedorAdmin">Cancelar</button>
+                    <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Guardar proveedor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notificaciones del panel administrativo -->
+    <div id="adminToast" class="admin-toast" style="display:none;">
+        <i class="fa-solid fa-circle-check"></i>
+        <div>
+            <strong id="adminToastTitulo">Listo</strong>
+            <span id="adminToastMensaje"></span>
+        </div>
+    </div>
+
+    <!-- Scripts y Conexión con Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js?v=20261209200203"></script>
+    <script src="reportes.js?v=20261209200203"></script>
+    <script src="dashboard.js?v=20261209200203"></script>
+    <script src="dashboard-extra.js?v=20261209200203"></script>
+</body>
+</html>

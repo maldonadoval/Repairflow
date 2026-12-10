@@ -1,0 +1,524 @@
+:root {
+    --navy-dark: #0f172a;
+    --navy-mid: #1e293b;
+    --brand-blue: #1e40af;
+    --brand-teal: #2563eb;
+    --brand-teal-hover: #1d4ed8;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --border-light: #e2e8f0;
+    --surface-bg: #f8fafc;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+    background: radial-gradient(circle at top left, #eaf3fb 0%, #f4f7fb 45%, #eef2f7 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.login-container {
+    display: flex;
+    width: 100%;
+    max-width: 960px;
+    min-height: 590px;
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.18);
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+}
+
+/* =========================================================
+   PANEL IZQUIERDO: IDENTIDAD COMPACTA
+   ========================================================= */
+.brand-panel {
+    flex: 0.95;
+    background: linear-gradient(180deg, #f8fafc 0%, #eef4f9 100%);
+    border-right: 1px solid #e2e8f0;
+    color: #0f172a;
+    padding: 40px 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.brand-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.brand-glow {
+    position: absolute;
+    width: 240px;
+    height: 240px;
+    background: radial-gradient(circle, rgba(37, 99, 235, 0.09) 0%, transparent 70%);
+    top: -60px;
+    right: -60px;
+    pointer-events: none;
+}
+
+.brand-content {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 330px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.system-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #ffffff;
+    border: 1px solid #dbe3ec;
+    color: #1d4ed8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    padding: 5px 12px;
+    border-radius: 999px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    margin-bottom: 20px;
+}
+
+.pulse-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #2563eb;
+}
+
+.main-logo-card {
+    background: #ffffff;
+    padding: 14px 20px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    width: 100%;
+    max-width: 270px;
+    margin-bottom: 16px;
+}
+
+.project-logo {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.tagline {
+    font-size: 0.84rem;
+    color: #64748b;
+    font-style: italic;
+    font-weight: 500;
+    margin-bottom: 24px;
+}
+
+.brand-points {
+    list-style: none;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    margin-bottom: 26px;
+}
+
+.brand-points li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #334155;
+    line-height: 1.35;
+}
+
+.brand-points i {
+    color: #2563eb;
+    font-size: 0.82rem;
+    flex-shrink: 0;
+}
+
+.company-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding-top: 18px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.company-text {
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    font-weight: 700;
+}
+
+.company-logo-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+    padding: 6px 12px;
+    border-radius: 10px;
+}
+
+.company-logo {
+    width: 34px;
+    height: 34px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid #e2e8f0;
+}
+
+.company-meta {
+    text-align: left;
+}
+
+.company-name {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.company-meta small {
+    display: block;
+    font-size: 0.66rem;
+    color: #2563eb;
+    font-weight: 600;
+}
+
+/* =========================================================
+   PANEL DERECHO: FORMULARIO
+   ========================================================= */
+.form-panel {
+    flex: 1.05;
+    padding: 40px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #ffffff;
+}
+
+.form-content {
+    width: 100%;
+    max-width: 370px;
+    margin: 0 auto;
+}
+
+.form-header {
+    margin-bottom: 20px;
+}
+
+.security-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+
+.security-badge.badge-amber {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+}
+
+.security-badge.badge-emerald {
+    background: #eff6ff;
+    color: #1e40af;
+    border-color: #bfdbfe;
+}
+
+.form-content h2 {
+    font-size: 1.5rem;
+    color: var(--navy-dark);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.subtitle {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    margin-top: 4px;
+    line-height: 1.5;
+}
+
+.input-group {
+    margin-bottom: 14px;
+}
+
+.input-group label {
+    display: block;
+    font-size: 0.77rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+}
+
+.input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.input-icon {
+    position: absolute;
+    left: 13px;
+    color: #94a3b8;
+    font-size: 0.86rem;
+    pointer-events: none;
+}
+
+.input-wrapper input,
+.input-wrapper .role-select {
+    width: 100%;
+    padding: 11px 38px 11px 38px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    font-size: 0.88rem;
+    background: var(--surface-bg);
+    color: var(--text-main);
+    transition: all 0.18s ease;
+}
+
+.input-wrapper .role-select {
+    cursor: pointer;
+    padding-right: 14px;
+}
+
+.input-wrapper input:focus,
+.input-wrapper .role-select:focus {
+    outline: none;
+    background: #ffffff;
+    border-color: var(--brand-teal);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.btn-toggle-eye {
+    position: absolute;
+    right: 11px;
+    background: none;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-toggle-eye:hover {
+    color: var(--navy-dark);
+}
+
+.password-req-box {
+    margin-top: 10px;
+    font-size: 0.73rem;
+    color: #64748b;
+    background: #f8fafc;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.req-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #334155;
+}
+
+.req-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+    line-height: 1.7;
+}
+
+.req-list i {
+    margin-right: 6px;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    margin: 4px 0 18px;
+}
+
+.remember-me {
+    color: #475569;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.remember-me input {
+    accent-color: var(--brand-teal);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+.forgot-pass {
+    color: var(--brand-teal);
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.forgot-pass:hover {
+    text-decoration: underline;
+    color: var(--brand-teal-hover);
+}
+
+.btn-primary {
+    width: 100%;
+    padding: 11px 16px;
+    background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.24);
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.3);
+}
+
+.btn-primary:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.feedback-banner {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 0.79rem;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    line-height: 1.45;
+}
+
+.switch-auth-text {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 0.81rem;
+    color: var(--text-muted);
+}
+
+.switch-auth-text a {
+    color: var(--brand-teal);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.switch-auth-text a:hover {
+    text-decoration: underline;
+}
+
+.form-footer {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
+    text-align: center;
+    font-size: 0.7rem;
+    color: #94a3b8;
+}
+
+/* Responsivo */
+@media (max-width: 860px) {
+    body {
+        padding: 16px;
+    }
+
+    .login-container {
+        flex-direction: column;
+        max-width: 460px;
+        min-height: 0;
+    }
+
+    .brand-panel {
+        padding: 28px 24px;
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .brand-points,
+    .company-section {
+        display: none;
+    }
+
+    .main-logo-card {
+        max-width: 220px;
+        margin-bottom: 12px;
+    }
+
+    .tagline {
+        margin-bottom: 0;
+    }
+
+    .form-panel {
+        padding: 28px 24px 32px;
+    }
+}
+
+@media (max-width: 420px) {
+    .form-panel {
+        padding: 24px 18px 28px;
+    }
+
+    .form-actions {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}

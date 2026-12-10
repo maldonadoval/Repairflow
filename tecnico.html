@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RepairFlow - Panel del Técnico</title>
+  <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --tec-primary: #2563eb;
+      --tec-primary-hover: #1d4ed8;
+      --tec-primary-soft: #eff6ff;
+      --tec-primary-border: #bfdbfe;
+      --tec-accent: #0284c7;
+      --bg-main: #f1f5f9;
+      --text-dark: #0f172a;
+      --text-muted: #475569;
+      --border-light: #e2e8f0;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text-dark);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+    }
+
+    header {
+      width: 100%;
+      background: #ffffff;
+      border-top: 3px solid var(--tec-primary);
+      border-bottom: 1px solid var(--border-light);
+      padding: 8px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-container img {
+      height: 32px;
+      display: block;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-badge {
+      font-size: 0.78rem;
+      color: #1e293b;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role-badge {
+      background: var(--tec-primary-soft);
+      color: var(--tec-primary);
+      border: 1px solid var(--tec-primary-border);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .btn-logout {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      padding: 5px 12px;
+      border-radius: 7px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-logout:hover {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .hero-container {
+      width: 100%;
+      max-width: 100%;
+      padding: 14px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: #ffffff;
+      padding: 11px 15px;
+      border-radius: 11px;
+      border: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+    }
+
+    .stat-info h4 {
+      font-size: 0.7rem;
+      color: #64748b;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-info span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text-dark);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .stat-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--tec-primary-soft);
+      color: var(--tec-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.92rem;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.7fr 0.8fr;
+      gap: 12px;
+      align-items: stretch;
+      flex: 1;
+    }
+
+    .card {
+      background: #ffffff;
+      padding: 13px 14px;
+      border-radius: 11px;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+      border: 1px solid var(--border-light);
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--tec-primary), var(--tec-accent));
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-header h2 {
+      font-size: 0.94rem;
+      color: var(--text-dark);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      letter-spacing: -0.01em;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .toolbar input,
+    .toolbar select {
+      padding: 6px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      background: #f8fafc;
+      color: #1e293b;
+      outline: none;
+      font-weight: 600;
+    }
+
+    .toolbar input:focus,
+    .toolbar select:focus {
+      border-color: var(--tec-primary);
+      background: #ffffff;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      background: #f8fafc;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--tec-primary);
+      color: var(--tec-primary);
+    }
+
+    .filter-btn.active {
+      background: var(--tec-primary);
+      color: #ffffff;
+      border-color: var(--tec-primary);
+    }
+
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      flex: 1;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.71rem;
+      background: #ffffff;
+    }
+
+    th {
+      background-color: #f8fafc;
+      color: #475569;
+      text-align: left;
+      padding: 7px 6px;
+      font-weight: 700;
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid var(--border-light);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 7px 6px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background-color: #fafcff;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.row-urgente td:first-child {
+      border-left: 3px solid #dc2626;
+    }
+    tr.row-garantia td:first-child {
+      border-left: 3px solid #d97706;
+    }
+    tr.row-listo td {
+      background-color: #f0fdf4;
+    }
+
+    .folio-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.68rem;
+      color: var(--tec-primary);
+      background: var(--tec-primary-soft);
+      padding: 2px 5px;
+      border-radius: 5px;
+      display: inline-block;
+    }
+
+    .falla-cell {
+      min-width: 120px;
+      max-width: 180px;
+      font-size: 0.68rem;
+      line-height: 1.26;
+      color: #475569;
+      white-space: normal;
+    }
+
+    .input-note {
+      width: 100%;
+      min-width: 90px;
+      max-width: 130px;
+      padding: 4px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      outline: none;
+      font-size: 0.69rem;
+      background: #f8fafc;
+      transition: all 0.18s ease;
+    }
+
+    .input-note:focus {
+      border-color: var(--tec-primary);
+      background: #ffffff;
+      box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.12);
+    }
+
+    .select-status {
+      padding: 4px 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      outline: none;
+      font-size: 0.68rem;
+      max-width: 114px;
+      background: #f8fafc;
+      color: #1e293b;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .select-status:focus {
+      border-color: var(--tec-primary);
+      background: #ffffff;
+    }
+
+    .time-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 118px;
+    }
+
+    .time-box .row-time {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .time-box .row-time select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mono-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-activo { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .status-listo { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .status-urgente { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .status-garantia { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+
+    .btn-save {
+      background: var(--tec-primary);
+      color: #ffffff;
+      border: none;
+      padding: 9px 13px;
+      border-radius: 5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.76rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+      box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
+    }
+
+    .btn-save:hover {
+      background: var(--tec-primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-cancel-schedule {
+      background: #fff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-cancel-schedule:hover { background: #f1f5f9; }
+    .tec-inline-details { border: 1px solid #e2e8f0; border-radius: 7px; padding: 7px 9px; background: #f8fafc; }
+    .tec-inline-details summary { cursor: pointer; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; user-select: none; }
+    .tec-inline-details[open] summary { margin-bottom: 8px; }
+    .tec-inline-details .time-box { width: 100%; }
+    .tec-inline-details .input-note { max-width: none; width: 100%; }
+    .tec-schedule-actions { display: flex; gap: 7px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+
+    .btn-nav-week {
+      background: #f8fafc;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 0.69rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-nav-week:hover {
+      background: var(--tec-primary-soft);
+      border-color: var(--tec-primary-border);
+      color: var(--tec-primary);
+    }
+
+    .agenda-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .agenda-pill {
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .agenda-pill strong {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .agenda-table {
+      width: 100%;
+      table-layout: fixed;
+    }
+
+    .agenda-table .agenda-time-cell { white-space: nowrap; }
+    .agenda-table .agenda-time-cell small { display: block; color: #64748b; font-size: .68rem; margin-top: 2px; }
+    .agenda-cita-detalle summary { cursor: pointer; color: #1d4ed8; font-size: .72rem; font-weight: 700; }
+    .agenda-cita-detalle div { padding-top: 6px; color: #475569; font-size: .72rem; }
+    .agenda-cita-detalle p { margin: 5px 0 0; line-height: 1.4; }
+    .agenda-empty-preview { text-align: center; padding: 18px !important; color: #64748b; }
+
+    .agenda-table th:first-child,
+    .agenda-table td:first-child {
+      width: 50px;
+    }
+
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tec-pagination { display:flex; justify-content:center; align-items:center; gap:10px; padding-top:12px; color:#64748b; font-size:.72rem; }
+    .tec-pagination button { border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:#334155; padding:7px 11px; font-size:.72rem; font-weight:700; cursor:pointer; }
+    .tec-pagination button:disabled { opacity:.45; cursor:not-allowed; }
+    .agenda-table th:first-child, .agenda-table td:first-child { width:125px; text-align:left; }
+    .agenda-table th:nth-child(2), .agenda-table td:nth-child(2) { text-align:left; }
+    .agenda-table th:last-child, .agenda-table td:last-child { width:150px; }
+    .agenda-cita-detalle[open] summary { margin-bottom:5px; }
+    .tec-order-details { display:grid; gap:8px; }
+    .tec-adjust-details { margin-top:8px; }
+    .tec-adjust-details summary { cursor:pointer; color:#1d4ed8; font-size:.75rem; font-weight:700; }
+    .tec-adjust-details .tec-schedule-actions { justify-content:flex-start; }
+
+    .agenda-table th,
+    .agenda-table td {
+      text-align: center;
+      border: 1px solid var(--border-light);
+      padding: 4px 2px;
+      font-size: 0.65rem;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .agenda-table th {
+      white-space: normal;
+      line-height: 1.2;
+      font-size: 0.59rem;
+      padding: 6px 2px;
+    }
+
+    footer {
+      width: 100%;
+      background: #ffffff;
+      border-top: 1px solid var(--border-light);
+      padding: 9px 20px;
+      text-align: center;
+      font-size: 0.71rem;
+      color: #64748b;
+      margin-top: auto;
+    }
+
+    @media (max-width: 1180px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .hero-container {
+        padding: 12px;
+      }
+      .stats-grid,
+      .agenda-summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =========================================================
+       AJUSTE DE ORGANIZACIÓN VISUAL (sin cambiar funciones)
+       ========================================================= */
+    body { background: #f4f6fa; }
+
+    .hero-container {
+      padding: 18px 24px 32px;
+      max-width: 1500px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .card {
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .card::before { display: none; }
+
+    .card-header h2 { font-size: 0.95rem; }
+
+    .stat-card { border-radius: 10px; }
+
+    .toolbar input,
+    .toolbar select { border-radius: 8px; }
+
+    .table-container { border-radius: 9px; }
+
+    /* =========================================================
+       ÓRDENES DEL TÉCNICO EN TARJETAS
+       Conserva inputs, selects, IDs y el botón Guardar.
+       ========================================================= */
+    .table-container:has(> table.table-cards) {
+      border: none;
+      overflow: visible;
+    }
+
+    table.table-cards {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: transparent;
+    }
+
+    table.table-cards thead { display: none; }
+
+    table.table-cards tbody {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+      min-width: 0;
+    }
+
+    table.table-cards tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "folio status"
+        "equipo equipo"
+        "falla falla"
+        "horario horario"
+        "nota nota"
+        "save save";
+      gap: 5px 12px;
+      align-items: center;
+      align-content: start;
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    table.table-cards tr:hover {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+    }
+
+    table.table-cards td {
+      display: block;
+      width: auto;
+      min-width: 0;
+      padding: 0;
+      border: none;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      background: transparent;
+    }
+
+    table.table-cards tr:hover td { background: transparent; }
+    table.table-cards tr:last-child td { border-bottom: none; }
+
+    table.table-cards td[colspan] {
+      grid-column: 1 / -1;
+      text-align: center !important;
+      color: #64748b;
+      padding: 22px 0;
+    }
+
+    table.table-cards tr:has(td[colspan]) { display: block; grid-column: 1 / -1; }
+
+    table.table-cards td:nth-child(1) { grid-area: folio; }
+    table.table-cards td:nth-child(2) {
+      grid-area: equipo;
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: #0f172a;
+      max-width: none;
+    }
+    table.table-cards td:nth-child(3) {
+      grid-area: falla;
+      font-size: 0.73rem;
+      color: #64748b;
+      min-width: 0;
+      max-width: none;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    table.table-cards td:nth-child(4) {
+      grid-area: status;
+      text-align: right !important;
+    }
+    table.table-cards td:nth-child(5) {
+      grid-area: horario;
+      padding-top: 7px;
+      border-top: 1px solid #f1f5f9;
+    }
+    table.table-cards td:nth-child(5)::before {
+      content: "Mi horario";
+      display: block;
+      font-size: 0.58rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 3px;
+    }
+    table.table-cards td:nth-child(6) {
+      grid-area: nota;
+    }
+    table.table-cards td:nth-child(6)::before {
+      content: "Nota";
+      display: block;
+      font-size: 0.58rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 3px;
+    }
+    table.table-cards td:nth-child(7) {
+      grid-area: save;
+      text-align: right !important;
+    }
+
+    table.table-cards .time-box {
+      width: 100%;
+    }
+
+    table.table-cards .time-box .row-time select {
+      flex: 1;
+      min-width: 0;
+      max-width: none;
+    }
+
+    table.table-cards .input-note {
+      width: 100%;
+      max-width: none;
+    }
+
+    table.table-cards tr.row-urgente td:first-child,
+    table.table-cards tr.row-garantia td:first-child {
+      border-left: none;
+    }
+
+    table.table-cards tr.row-urgente { border-left: 3px solid #dc2626; }
+    table.table-cards tr.row-garantia { border-left: 3px solid #d97706; }
+
+    table.table-cards tr.row-listo { background: #f0fdf4; }
+    table.table-cards tr.row-listo td { background: transparent; }
+
+    @media (max-width: 760px) {
+      table.table-cards tbody {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      table.table-cards tr {
+        padding: 12px 13px;
+      }
+    }
+
+    table.table-cards:has(#tablaOrdenesTecnico) tr:not(:has(td[colspan])) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "folio estado" "equipo equipo" "acciones acciones";
+    }
+    table.table-cards:has(#tablaOrdenesTecnico) td:nth-child(1) { grid-area: folio; }
+    table.table-cards:has(#tablaOrdenesTecnico) td:nth-child(2) { grid-area: equipo; }
+    table.table-cards:has(#tablaOrdenesTecnico) td:nth-child(3) { grid-area: estado; text-align:right !important; }
+    table.table-cards:has(#tablaOrdenesTecnico) td:nth-child(4) { grid-area: acciones; padding-top:8px; border-top:1px solid #f1f5f9; }
+    table.table-cards:has(#tablaOrdenesTecnico) td:nth-child(4) .btn-expand-row { width:100%; justify-content:center; }
+
+    table.table-cards tr.order-detail-row[hidden] { display: none !important; }
+
+    /* =========================================================
+       VISTA A PANTALLA COMPLETA (.rf-fit)
+       Indicadores compactos arriba y las dos tarjetas ocupando todo el
+       alto disponible; las órdenes se paginan según el espacio.
+       ========================================================= */
+    @media (min-width: 1000px) and (min-height: 560px) {
+      body:has(.hero-container.rf-fit) { height: 100vh; min-height: 0; overflow: hidden; }
+      .hero-container.rf-fit {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-width: none;
+        padding: 14px 18px;
+        gap: 12px;
+      }
+      .hero-container.rf-fit > .stats-grid { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-container.rf-fit .stat-card { padding: 9px 14px; }
+      .hero-container.rf-fit .stat-info span { font-size: 1.15rem; }
+      .hero-container.rf-fit > .workspace-grid {
+        flex: 1 1 auto;
+        min-height: 0;
+        grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 380px);
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+      }
+      .hero-container.rf-fit .workspace-grid > .card {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .hero-container.rf-fit .card > .card-header,
+      .hero-container.rf-fit .card > .toolbar,
+      .hero-container.rf-fit .card > .tec-pagination { flex: none; }
+      .hero-container.rf-fit .card > .table-container {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: auto !important;
+      }
+      .hero-container.rf-fit .agenda-table thead th { position: sticky; top: 0; z-index: 1; }
+      .hero-container.rf-fit table.table-cards tbody { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+      .hero-container.rf-fit table.table-cards tr { padding: 11px 13px; }
+      body:has(.hero-container.rf-fit) footer { flex: none; padding: 6px 20px; }
+    }
+    /* ---------- Mi calendario (agenda de día, vertical y compacta) ---------- */
+    .mi-agenda-card { padding-bottom: 10px; }
+    .mi-agenda-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex: none; }
+    .mi-agenda-head h2 { margin: 0; font-size: .95rem; }
+    .mi-agenda-nav { display: flex; align-items: center; gap: 4px; }
+    .mi-agenda-flecha { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #e2e8f0; background: #fff; color: #334155; cursor: pointer; font-size: .72rem; }
+    .mi-agenda-flecha:hover, .mi-agenda-hoy:hover { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .mi-agenda-hoy { height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; font-weight: 700; font-size: .74rem; color: #334155; cursor: pointer; }
+    .mi-agenda-semana { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; flex: none; }
+    .mi-agenda-dia { position: relative; border: 1px solid transparent; background: #f8fafc; border-radius: 10px; padding: 5px 0 7px; cursor: pointer; display: grid; justify-items: center; gap: 1px; color: #475569; }
+    .mi-agenda-dia span { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; }
+    .mi-agenda-dia strong { font-size: .95rem; }
+    .mi-agenda-dia:hover { background: #eff6ff; }
+    .mi-agenda-dia.es-hoy { border-color: #93c5fd; }
+    .mi-agenda-dia.activo { background: #1d4ed8; color: #fff; }
+    .mi-agenda-dia.activo span { color: #dbeafe; }
+    .mi-agenda-dia i { position: absolute; bottom: 3px; left: 50%; margin-left: -2px; width: 4px; height: 4px; border-radius: 50%; background: #60a5fa; }
+    .mi-agenda-dia.activo i { background: #fff; }
+    .mi-agenda-fecha { margin: 10px 0 6px; font-size: .78rem; font-weight: 700; color: #0f172a; flex: none; }
+    .mi-agenda-fecha small { color: #64748b; font-weight: 500; margin-left: 4px; }
+    .mi-agenda-lista-wrap { border: 0 !important; }
+    .mi-agenda-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .mi-agenda-item { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; align-items: stretch; }
+    .mi-agenda-hora { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: .74rem; font-weight: 700; color: #0f172a; padding-top: 7px; line-height: 1.2; }
+    .mi-agenda-hora small { display: block; color: #94a3b8; font-weight: 500; font-size: .66rem; }
+    .mi-agenda-cita { border-left: 3px solid #2563eb; background: #f8fafc; border-radius: 8px; padding: 0; overflow: hidden; }
+    .mi-agenda-cita.urgente { border-left-color: #dc2626; }
+    .mi-agenda-cita.pasada { opacity: .6; }
+    .mi-agenda-cita summary { list-style: none; cursor: pointer; padding: 7px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+    .mi-agenda-cita summary::-webkit-details-marker { display: none; }
+    .mi-agenda-cita summary strong { font-size: .8rem; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mi-agenda-cita summary small { grid-column: 1; color: #64748b; font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mi-agenda-estado { grid-row: 1; grid-column: 2; font-style: normal; font-size: .64rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border-radius: 999px; padding: 2px 7px; white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+    .mi-agenda-cita summary small { grid-column: 1 / -1 !important; }
+    .mi-agenda-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+    .mi-agenda-cita[open] { background: #eff6ff; }
+    .mi-agenda-detalle { padding: 0 10px 9px; font-size: .74rem; color: #334155; display: grid; gap: 4px; }
+    .mi-agenda-detalle p { margin: 0; }
+    .mi-agenda-vacio { text-align: center; color: #94a3b8; font-size: .8rem; padding: 28px 8px; display: grid; gap: 8px; justify-items: center; }
+    .mi-agenda-vacio i { font-size: 1.4rem; color: #cbd5e1; }
+    .mi-agenda-ahora { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; align-items: center; }
+    .mi-agenda-ahora span { text-align: right; font-size: .62rem; font-weight: 800; color: #dc2626; }
+    .mi-agenda-ahora i { height: 2px; background: #dc2626; border-radius: 2px; position: relative; }
+    .mi-agenda-ahora i::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #dc2626; }
+    /* ---------- Mis órdenes de trabajo: tabla limpia ---------- */
+    .tec-orders-table { table-layout: fixed; font-size: .78rem; }
+    .tec-orders-table th { position: sticky; top: 0; z-index: 1; padding: 9px 10px; font-size: .64rem; }
+    .tec-orders-table th:nth-child(1) { width: 92px; }
+    .tec-orders-table th:nth-child(3) { width: 118px; }
+    .tec-orders-table th:nth-child(4) { width: 150px; }
+    .tec-orders-table th:nth-child(5) { width: 148px; }
+    .tec-orders-table td { padding: 9px 10px; }
+    .tec-orders-table tr.order-summary-row td { border-bottom: 1px solid #f1f5f9; }
+    .tec-orders-table tr.row-urgente td:first-child { border-left: 3px solid #dc2626; }
+    .tec-orders-table tr.row-listo td { background: #f8fbff; }
+    .tec-orders-table .tec-equipo { display: block; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tec-orders-table .tec-falla { display: block; color: #64748b; font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .tec-orders-table .status-badge { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: middle; }
+    .tec-orders-table tr.order-detail-row[hidden] { display: none !important; }
+    .tec-orders-table tr.order-detail-row td { background: #f8fafc; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
+    .tec-orders-table .tec-order-details { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .74rem; }
+    .btn-expand-row {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid #bfdbfe; background: #fff; color: #1d4ed8;
+      border-radius: 8px; padding: 6px 11px; font: inherit; font-size: .72rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
+    }
+    .btn-expand-row:hover { background: #eff6ff; }
+    .btn-expand-row[aria-expanded="true"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    .btn-expand-row i { font-size: .62rem; transition: transform .15s; }
+    .btn-expand-row[aria-expanded="true"] i { transform: rotate(180deg); }
+  
+/* ---- Saludo de bienvenida (primera pestaña de cada rol) ---- */
+.rf-welcome { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: #ffffff; border: 1px solid #e2e8f0; border-left: 3px solid #2563eb; border-radius: 10px; font-size: .84rem; color: #475569; line-height: 1.3; }
+.rf-welcome-icon { width: 28px; height: 28px; border-radius: 8px; background: #eff6ff; color: #2563eb; display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; flex: none; }
+.rf-welcome-text strong { color: #0f172a; font-weight: 800; }
+.rf-welcome-role { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: .72rem; font-weight: 700; }
+.rf-welcome-date { margin-left: auto; color: #94a3b8; font-size: .74rem; }
+.rf-welcome-date::first-letter { text-transform: uppercase; }
+.hero-container > .stats-grid:has(.rf-welcome-card), .hero-container.rf-fit > .stats-grid:has(.rf-welcome-card) { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
+.rf-welcome-card { padding: 9px 14px; border-radius: 10px; flex-wrap: nowrap; min-width: 0; }
+.rf-welcome-body { display: grid; gap: 4px; min-width: 0; }
+.rf-welcome-body .rf-welcome-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-welcome-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rf-welcome-meta .rf-welcome-date { margin-left: 0; }
+@media (max-width: 760px) { .hero-container > .stats-grid:has(.rf-welcome-card) { grid-template-columns: 1fr; } }
+/* ===== Misma armonía que Admin y Recepción =====
+   Bienvenida en barra arriba; órdenes a la izquierda (1.6) y, a la derecha (1),
+   los indicadores y el calendario. */
+.rf-welcome-bar { flex: none; }
+.tec-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tec-rail > .tec-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; margin: 0; }
+.tec-rail .stat-card { padding: 9px 13px; }
+.tec-rail .stat-info h4 { font-size: .68rem; }
+.tec-rail .stat-info span { font-size: 1.15rem; }
+.tec-rail .stat-icon { width: 34px; height: 34px; font-size: .9rem; }
+.tec-rail > .mi-agenda-card { margin: 0; }
+@media (min-width: 1000px) and (min-height: 560px) {
+  .hero-container.rf-fit > .workspace-grid { grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr) !important; gap: 12px; }
+  .hero-container.rf-fit .tec-rail { min-height: 0; }
+  .hero-container.rf-fit .tec-rail > .tec-stats { flex: none; }
+  .hero-container.rf-fit .tec-rail > .mi-agenda-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .hero-container.rf-fit .tec-rail > .mi-agenda-card > .table-container { flex: 1 1 0; min-height: 0; overflow: auto !important; }
+}
+/* Ajustar horario desde Mi calendario */
+.mi-agenda-ajustar { margin-top: 6px; border-top: 1px dashed #e2e8f0; padding-top: 6px; }
+.mi-agenda-ajustar > summary, .mi-agenda-cita .mi-agenda-ajustar > summary { display: flex !important; align-items: center; gap: 6px; padding: 2px 0 !important; cursor: pointer; font-size: .74rem; font-weight: 700; color: #1d4ed8; list-style: none; }
+.rf-hor-editor { width: 100% !important; max-width: none !important; min-width: 0 !important; box-sizing: border-box; align-items: stretch !important; }
+.rf-hor-editor .row-time { display: flex !important; align-items: center; gap: 6px; }
+.rf-hor-editor .row-time input[type="time"] { flex: 1 1 0; width: auto !important; max-width: none !important; min-width: 92px; }
+.rf-hor-editor label small { display: inline; }
+.mi-agenda-ajustar > summary::-webkit-details-marker { display: none; }
+.mi-agenda-ajustar .rf-hor-editor { margin-top: 6px !important; }
+.rf-hor-editor input[type="time"] { min-width: 0; }
+.rf-hor-editor .btn-save:disabled { opacity: .5; cursor: not-allowed; }
+/* Tabla de órdenes a todo el ancho de su tarjeta */
+.tec-orders-table { width: 100% !important; table-layout: fixed; }
+.tec-orders-table th:nth-child(1) { width: 13% !important; }
+.tec-orders-table th:nth-child(2) { width: 37% !important; }
+.tec-orders-table th:nth-child(3) { width: 15% !important; }
+.tec-orders-table th:nth-child(4) { width: 17% !important; }
+.tec-orders-table th:nth-child(5) { width: 18% !important; }
+@media (max-width: 999.98px) { .tec-rail > .tec-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+</style>
+<link rel="stylesheet" href="rf-topbar.css?v=20261209200203">
+</head><body>
+
+  <header class="rf-topbar">
+    <div class="rf-topbar-brand">
+      <img src="logo-repairflow.png" alt="RepairFlow" class="rf-topbar-logo">
+      <span class="rf-topbar-slogan">El flujo perfecto para tus reparaciones</span>
+    </div>
+    <div class="rf-topbar-user">
+      <div class="rf-topbar-id"><span class="rf-topbar-name" id="userNameDisplay">Técnico</span><span class="rf-topbar-role" id="userRoleBadge">Técnico / Taller</span></div>
+      <a href="index.html" class="rf-topbar-logout btn-logout"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
+    </div>
+  </header>
+
+  <main class="hero-container rf-fit">
+
+    <div class="rf-welcome rf-welcome-bar">
+      <span class="rf-welcome-icon"><i class="fa-solid fa-hand-sparkles"></i></span>
+      <span class="rf-welcome-text">¡Bienvenido(a), <strong id="tecNombreBienvenida">Técnico</strong>!</span>
+      <span class="rf-welcome-role"><i class="fa-solid fa-user-gear"></i> <span id="tecRolBienvenida">Técnico</span></span>
+      <span class="rf-welcome-date" data-rf-fecha-hoy></span>
+    </div>
+
+    <div class="workspace-grid">
+
+      <section class="card tec-ordenes-card">
+        <div class="card-header">
+          <h2><i class="fa-solid fa-wrench" style="color: #2563eb;"></i> Mis órdenes de trabajo</h2>
+          <span style="font-size:0.68rem; color:#64748b;">Solo puedes ajustar tu horario. El estatus lo controla recepción.</span>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="buscarOrdenTecnico" placeholder="Buscar por folio..." style="flex:1; min-width:180px;">
+          <select id="filtroPrioridadTecnico" aria-label="Filtrar por prioridad">
+            <option value="">Todas las prioridades</option>
+            <option value="normal">Normal</option>
+            <option value="urgente">Urgente</option>
+            <option value="garantia">Garantía</option>
+          </select>
+          <select id="filtroEstadoTecnico" aria-label="Filtrar por estatus">
+            <option value="">Todos los estatus</option>
+            <option value="recibido">Recibido</option>
+            <option value="en proceso">En proceso</option>
+            <option value="listo">Listo para entrega</option>
+            <option value="entregado">Entregado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+          <select id="ordenarOrdenesTecnico" title="Ordenar por">
+            <option value="prioridad">Orden sugerido</option>
+            <option value="folio">Folio</option>
+            <option value="equipo">Equipo</option>
+            <option value="falla">Falla</option>
+            <option value="fecha">Fecha</option>
+          </select>
+          <div class="filter-pills">
+            <button type="button" class="filter-btn active" data-filtro="activas">Activas</button>
+            <button type="button" class="filter-btn" data-filtro="todas">Todas</button>
+          </div>
+          <button type="button" class="filter-btn" id="btnLimpiarFiltrosTecnico"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
+        </div>
+
+        <div class="table-container">
+          <table class="tec-orders-table">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Equipo / falla</th>
+                <th>Prioridad</th>
+                <th>Estatus</th>
+                <th>Más acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaOrdenesTecnico">
+            </tbody>
+          </table>
+        </div>
+        <div id="paginadorOrdenesTecnico" class="tec-pagination" aria-live="polite"></div>
+      </section>
+
+      <div class="tec-rail">
+        <div class="stats-grid tec-stats">
+          <div class="stat-card">
+            <div class="stat-info">
+              <h4>Órdenes Activas</h4>
+              <span id="numAsignadas">0</span>
+            </div>
+            <div class="stat-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-info">
+              <h4>Agendadas Hoy</h4>
+              <span id="numHoy">0</span>
+            </div>
+            <div class="stat-icon" style="background: #fefce8; color: #ca8a04;"><i class="fa-solid fa-calendar-check"></i></div>
+          </div>
+        </div>
+        <section class="card mi-agenda-card">
+          <div class="mi-agenda-head">
+            <h2><i class="fa-solid fa-calendar-day" style="color: #2563eb;"></i> Mi calendario</h2>
+            <div class="mi-agenda-nav">
+              <button type="button" id="btnSemanaAnteriorTec" class="mi-agenda-flecha" title="Día anterior" aria-label="Día anterior"><i class="fa-solid fa-chevron-left"></i></button>
+              <button type="button" id="btnHoyTec" class="mi-agenda-hoy">Hoy</button>
+              <button type="button" id="btnSemanaSiguienteTec" class="mi-agenda-flecha" title="Día siguiente" aria-label="Día siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          </div>
+          <div id="encabezadoSemanaTecnico" class="mi-agenda-semana" role="tablist" aria-label="Días de la semana"></div>
+          <div id="rangoSemanaTecnico" class="mi-agenda-fecha">Hoy</div>
+          <div class="table-container mi-agenda-lista-wrap">
+            <ol id="cuerpoSemanaTecnico" class="mi-agenda-lista"></ol>
+          </div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <p>Desarrollado por <strong>Digital Processes S.A. de C.V.</strong> | RepairFlow v1.0</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="script.js?v=20261209200203"></script>
+  <script src="tecnico.js?v=20261209200203"></script>
+</body>
+</html>

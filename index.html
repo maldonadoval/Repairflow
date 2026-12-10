@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RepairFlow - Acceso de Personal</title>
+    
+    <!-- Favicon de Digital Processes -->
+    <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
+    
+    <link rel="stylesheet" href="styles.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- SDK de Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="login-container">
+        
+        <!-- =========================================================
+             PANEL IZQUIERDO: IDENTIDAD CORPORATIVA Y CARACTERÍSTICAS
+             ========================================================= -->
+        <div class="brand-panel">
+            <div class="brand-glow"></div>
+            <div class="brand-content">
+                <!-- Logo del Proyecto -->
+                <div class="main-logo-card">
+                    <img src="logo-repairflow.png" onerror="this.onerror=null; this.src='logo-repairflow.jpg';" alt="RepairFlow Logo" class="project-logo">
+                </div>
+
+                <p class="tagline">El flujo perfecto para tus reparaciones</p>
+
+                <!-- Beneficios clave, sin saturación visual -->
+                <ul class="brand-points">
+                    <li><i class="fa-solid fa-circle-check"></i><span>Trazabilidad completa de cada orden</span></li>
+                    <li><i class="fa-solid fa-circle-check"></i><span>Inventario y caja bajo control</span></li>
+                    <li><i class="fa-solid fa-circle-check"></i><span>Reportes claros para decidir mejor</span></li>
+                </ul>
+
+                <div class="company-section">
+                    <p class="company-text">Una solución de</p>
+                    <div class="company-logo-badge">
+                        <img src="logo-digitalprocesses.jpeg" alt="Digital Processes Logo" class="company-logo">
+                        <div class="company-meta">
+                            <span class="company-name">Digital Processes</span>
+                            <small>Ingeniería de Software & Procesos</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             PANEL DERECHO: LOGIN / REGISTRO / RECUPERACIÓN DE CLAVE
+             ========================================================= -->
+        <div class="form-panel">
+            <div class="form-content">
+
+                <!-- 1. VISTA PRINCIPAL: INICIAR SESIÓN / CREAR CUENTA -->
+                <div id="authMainSection">
+                    <div class="form-header">
+                        <h2 id="formTitle">Bienvenido de nuevo</h2>
+                        <p class="subtitle" id="formSub">Ingresa tus credenciales para acceder a la plataforma</p>
+                    </div>
+
+                    <form id="loginForm">
+                        <!-- Campo Nombre Completo (Visible en modo Registro) -->
+                        <div class="input-group" id="nombreGroup" style="display: none;">
+                            <label for="nombre">Nombre Completo</label>
+                            <div class="input-wrapper">
+                                <i class="fa-regular fa-user input-icon"></i>
+                                <input type="text" id="nombre" placeholder="Ej. Ing. Carlos Pérez">
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="email">Usuario / Correo Electrónico</label>
+                            <div class="input-wrapper">
+                                <i class="fa-regular fa-envelope input-icon"></i>
+                                <input type="email" id="email" placeholder="usuario@repairflow.com" required>
+                            </div>
+                            <small id="loginRoleHint" style="display:block; color:#64748b; font-size:0.73rem; margin-top:5px;">
+                                El sistema detecta tu rol automáticamente al iniciar sesión.
+                            </small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="password">Contraseña</label>
+                            <div class="input-wrapper">
+                                <i class="fa-solid fa-lock input-icon"></i>
+                                <input type="password" id="password" placeholder="••••••••" required>
+                                <button type="button" class="btn-toggle-eye" data-target="password" title="Mostrar u ocultar contraseña">
+                                    <i class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+
+                            <!-- Requisitos de Contraseña (Visibles solo en modo Registro) -->
+                            <div id="passwordRequirements" class="password-req-box" style="display: none;">
+                                <p class="req-title">La contraseña debe incluir:</p>
+                                <ul class="req-list">
+                                    <li id="reqLength"><i class="fa-regular fa-circle"></i>Mínimo 8 caracteres</li>
+                                    <li id="reqUpper"><i class="fa-regular fa-circle"></i>Al menos una mayúscula (A-Z)</li>
+                                    <li id="reqLower"><i class="fa-regular fa-circle"></i>Al menos una minúscula (a-z)</li>
+                                    <li id="reqNum"><i class="fa-regular fa-circle"></i>Al menos un número (0-9)</li>
+                                    <li id="reqSpec"><i class="fa-regular fa-circle"></i>Al menos un carácter especial (@, #, $, %, etc.)</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="form-actions" id="formActions">
+                            <label class="remember-me">
+                                <input type="checkbox" id="rememberMe"> Recordarme
+                            </label>
+                            <a href="#" id="btnForgotPassword" class="forgot-pass">¿Olvidaste tu contraseña?</a>
+                        </div>
+
+                        <button type="submit" id="btnSubmit" class="btn-primary">
+                            <span>Iniciar Sesión</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </form>
+
+                    <!-- Enlace para alternar a Registro -->
+                    <p class="switch-auth-text">
+                        <span id="toggleText">¿No tienes una cuenta aún?</span> 
+                        <a href="#" id="toggleAuth">Regístrate aquí</a>
+                    </p>
+                </div>
+
+                <!-- 2. VISTA: SOLICITAR RECUPERACIÓN DE CONTRASEÑA -->
+                <div id="forgotPasswordSection" style="display: none;">
+                    <div class="form-header">
+                        <span class="security-badge badge-amber"><i class="fa-solid fa-key"></i> Recuperación de Cuenta</span>
+                        <h2>Restablecer contraseña</h2>
+                        <p class="subtitle">Ingresa tu correo registrado y te enviaremos un enlace seguro para crear una nueva contraseña.</p>
+                    </div>
+
+                    <form id="forgotForm">
+                        <div class="input-group">
+                            <label for="recoveryEmail">Correo Electrónico Registrado</label>
+                            <div class="input-wrapper">
+                                <i class="fa-regular fa-envelope input-icon"></i>
+                                <input type="email" id="recoveryEmail" placeholder="usuario@repairflow.com" required>
+                            </div>
+                        </div>
+
+                        <div id="recoveryFeedback" class="feedback-banner" style="display: none;"></div>
+
+                        <button type="submit" id="btnSendRecovery" class="btn-primary">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Enviar Enlace de Recuperación</span>
+                        </button>
+                    </form>
+
+                    <p class="switch-auth-text">
+                        <a href="#" id="btnBackToLoginFromForgot"><i class="fa-solid fa-arrow-left"></i> Volver al inicio de sesión</a>
+                    </p>
+                </div>
+
+                <!-- 3. VISTA: CREAR NUEVA CONTRASEÑA (AL VOLVER DEL ENLACE DE CORREO) -->
+                <div id="resetPasswordSection" style="display: none;">
+                    <div class="form-header">
+                        <span class="security-badge badge-emerald"><i class="fa-solid fa-shield-check"></i> Verificación Completada</span>
+                        <h2>Crear nueva contraseña</h2>
+                        <p class="subtitle">Establece una nueva contraseña segura para acceder nuevamente a tu cuenta.</p>
+                    </div>
+
+                    <form id="resetPasswordForm">
+                        <div class="input-group">
+                            <label for="newPassword">Nueva Contraseña</label>
+                            <div class="input-wrapper">
+                                <i class="fa-solid fa-lock input-icon"></i>
+                                <input type="password" id="newPassword" placeholder="••••••••" required>
+                                <button type="button" class="btn-toggle-eye" data-target="newPassword" title="Mostrar u ocultar contraseña">
+                                    <i class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+
+                            <!-- Lista de Requisitos para Nueva Contraseña -->
+                            <div id="resetPasswordRequirements" class="password-req-box">
+                                <p class="req-title">La nueva contraseña debe incluir:</p>
+                                <ul class="req-list">
+                                    <li id="resetReqLength"><i class="fa-regular fa-circle"></i>Mínimo 8 caracteres</li>
+                                    <li id="resetReqUpper"><i class="fa-regular fa-circle"></i>Al menos una mayúscula (A-Z)</li>
+                                    <li id="resetReqLower"><i class="fa-regular fa-circle"></i>Al menos una minúscula (a-z)</li>
+                                    <li id="resetReqNum"><i class="fa-regular fa-circle"></i>Al menos un número (0-9)</li>
+                                    <li id="resetReqSpec"><i class="fa-regular fa-circle"></i>Al menos un carácter especial (@, #, $, %, etc.)</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="confirmNewPassword">Confirmar Nueva Contraseña</label>
+                            <div class="input-wrapper">
+                                <i class="fa-solid fa-lock input-icon"></i>
+                                <input type="password" id="confirmNewPassword" placeholder="••••••••" required>
+                                <button type="button" class="btn-toggle-eye" data-target="confirmNewPassword" title="Mostrar u ocultar contraseña">
+                                    <i class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btnSaveNewPassword" class="btn-primary">
+                            <i class="fa-solid fa-check"></i>
+                            <span>Guardar Nueva Contraseña</span>
+                        </button>
+                    </form>
+
+                    <p class="switch-auth-text">
+                        <a href="#" id="btnBackToLoginFromReset"><i class="fa-solid fa-arrow-left"></i> Cancelar y volver al login</a>
+                    </p>
+                </div>
+
+                <footer class="form-footer">
+                    <p>© 2026 Digital Processes S.A. de C.V. Todos los derechos reservados.</p>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Control -->
+    <script src="script.js?v=2"></script>
+</body>
+</html>
