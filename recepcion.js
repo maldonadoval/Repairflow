@@ -3,7 +3,7 @@
 // (ver migracion_opcional.sql). Si una tabla/columna nueva no existe, se usa un
 // respaldo local sin romper la pantalla.
 
-const URL_PORTAL_CLIENTE = 'https://repairflow-tau.vercel.app/cliente.html';
+const URL_PORTAL_CLIENTE = 'https://maldonadoval.github.io/Repairflow/cliente.html';
 
 // =========================================================
 // ESTADO EN MEMORIA

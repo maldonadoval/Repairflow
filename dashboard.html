@@ -8,7 +8,7 @@
     <!-- Favicon de Digital Processes -->
     <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
     
-    <link rel="stylesheet" href="dashboard-styles.css?v=20261209200203">
+    <link rel="stylesheet" href="dashboard-styles.css?v=20261209214754">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -256,7 +256,7 @@
             }
         }
     </style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261209200203">
+<link rel="stylesheet" href="rf-topbar.css?v=20261209214754">
 </head>
 <body>
     <!-- Barra Superior -->
@@ -314,23 +314,32 @@
                 <!-- Indicadores y reportes en una columna lateral compacta -->
                 <aside class="admin-summary-rail rf-rail">
                     <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="resReporteFiltros">Últimos 7 días</b></p>
-                    <div class="resumen-cards">
-                        <div class="resumen-card resumen-card-accent">
-                            <span class="resumen-card-label"><i class="fa-solid fa-dollar-sign"></i> Ingresos<b id="resIngresosPeriodo" hidden></b></span>
-                            <strong class="mono-text" id="resIngresos">$0.00</strong>
-                            <small id="resIngresosSub">Cobrado de 0 órdenes filtradas</small>
+                    <section class="table-section rf-rail-card">
+                        <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Indicadores</h3></div>
+                        <div class="rf-kpi-list">
+                            <div class="rf-kpi fin-kpi rf-kpi-accent">
+                                <div class="fin-kpi-top">
+                                    <span><i class="fa-solid fa-dollar-sign"></i> Ingresos<b id="resIngresosPeriodo" hidden></b> <small>Cobrado en el periodo</small></span>
+                                    <strong class="mono-text" id="resIngresos">$0.00</strong>
+                                </div>
+                                <div class="fin-kpi-pie"><span id="resIngresosSub">Cobrado de 0 órdenes filtradas</span></div>
+                            </div>
+                            <div class="rf-kpi fin-kpi">
+                                <div class="fin-kpi-top">
+                                    <span><i class="fa-solid fa-clipboard-list"></i> Órdenes filtradas <small>Según los filtros de la tabla</small></span>
+                                    <strong class="mono-text" id="resOrdenes">0</strong>
+                                </div>
+                                <div class="fin-kpi-pie"><span id="resOrdenesSub">0 listas para entrega · 0 en proceso</span></div>
+                            </div>
+                            <button type="button" class="rf-kpi fin-kpi fin-kpi-link" id="resStockCard" data-ir-tab="tab-inventario" title="Ir a Stock">
+                                <div class="fin-kpi-top">
+                                    <span><i class="fa-solid fa-triangle-exclamation"></i> Alerta de stock <small id="resStockSub">piezas con stock bajo</small></span>
+                                    <strong class="mono-text" id="resStockBajo">0</strong>
+                                </div>
+                                <div class="fin-kpi-pie"><span>Ver Stock <i class="fa-solid fa-arrow-right"></i></span></div>
+                            </button>
                         </div>
-                        <div class="resumen-card">
-                            <span class="resumen-card-label"><i class="fa-solid fa-clipboard-list"></i> Órdenes filtradas</span>
-                            <strong class="mono-text" id="resOrdenes">0</strong>
-                            <small id="resOrdenesSub">0 listas para entrega · 0 en proceso</small>
-                        </div>
-                        <button type="button" class="resumen-card resumen-card-link" id="resStockCard" data-ir-tab="tab-inventario" title="Ir a Stock">
-                            <span class="resumen-card-label"><i class="fa-solid fa-triangle-exclamation"></i> Alerta de stock</span>
-                            <strong class="mono-text" id="resStockBajo">0</strong>
-                            <small><span id="resStockSub">piezas con stock bajo</span> · Ver Stock <i class="fa-solid fa-arrow-right"></i></small>
-                        </button>
-                    </div>
+                    </section>
                     <section class="table-section report-options-card rf-rail-card rf-rail-grow" id="panelReporteGeneralAdmin">
                         <div class="section-header-inline">
                             <h3><i class="fa-solid fa-file-lines"></i> Reporte general</h3>
@@ -635,9 +644,9 @@
                         <section class="table-section rf-rail-card">
                             <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Equipo técnico</h3></div>
                             <div class="rf-kpi-list">
-                                <div class="rf-kpi rf-kpi-row"><span><i class="fa-solid fa-user-check"></i> Técnicos activos</span><strong class="mono-text" id="numTecnicosActivos">0</strong></div>
-                                <div class="rf-kpi rf-kpi-row"><span><i class="fa-solid fa-laptop-medical"></i> Órdenes asignadas</span><strong class="mono-text" id="numOrdenesAsignadas">0</strong></div>
-                                <div class="rf-kpi rf-kpi-row rf-kpi-accent"><span><i class="fa-solid fa-check-double"></i> Completadas hoy</span><strong class="mono-text" id="numCompletadasHoy">0</strong></div>
+                                <div class="rf-kpi fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-user-check"></i> Técnicos activos <small>Con acceso al sistema</small></span><strong class="mono-text" id="numTecnicosActivos">0</strong></div></div>
+                                <div class="rf-kpi fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-laptop-medical"></i> Órdenes asignadas <small>Equipos en manos de técnicos</small></span><strong class="mono-text" id="numOrdenesAsignadas">0</strong></div></div>
+                                <div class="rf-kpi fin-kpi rf-kpi-accent"><div class="fin-kpi-top"><span><i class="fa-solid fa-check-double"></i> Completadas hoy <small>Terminadas en el día</small></span><strong class="mono-text" id="numCompletadasHoy">0</strong></div></div>
                             </div>
                         </section>
                         <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
@@ -685,9 +694,7 @@
                         <select id="finTecnico" class="admin-filter" aria-label="Técnico"><option value="">Todos los técnicos</option></select>
                         <button type="button" class="btn-secondary" id="btnLimpiarFiltrosFinanzas" title="Limpiar filtros">
                             <i class="fa-solid fa-filter-circle-xmark"></i>
-                        </button>
-                        <button class="btn-secondary rf-toolbar-action" id="btnActualizarFinanzas"><i class="fa-solid fa-rotate"></i> Actualizar saldos</button>
-                    </div>
+                        </button>                    </div>
                 </div>
 
                 <!-- Movimientos financieros por orden -->
@@ -719,17 +726,26 @@
                     <section class="table-section rf-rail-card">
                         <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Ingresos</h3></div>
                         <div class="rf-kpi-list">
-                            <div class="rf-kpi rf-kpi-row">
-                                <span><i class="fa-solid fa-money-bill-wave"></i> Efectivo <small id="finanzasSubEfectivo">Cobros en efectivo</small></span>
-                                <strong class="mono-text" id="finanzasEfectivo">$0.00 MXN</strong>
+                            <div class="rf-kpi rf-kpi-row fin-kpi">
+                                <div class="fin-kpi-top">
+                                    <span><i class="fa-solid fa-money-bill-wave"></i> Efectivo <small id="finanzasSubEfectivo">Cobros en efectivo</small></span>
+                                    <strong class="mono-text" id="finanzasEfectivo">$0.00 MXN</strong>
+                                </div>
+                                <div class="fin-kpi-pie"><span id="finanzasCntEfectivo">0 cobros</span><span id="finanzasPctEfectivo">0% del total</span></div>
                             </div>
-                            <div class="rf-kpi rf-kpi-row">
-                                <span><i class="fa-solid fa-credit-card"></i> Tarjeta / transf. <small id="finanzasSubDigital">Pagos con tarjeta y transferencias</small></span>
-                                <strong class="mono-text" id="finanzasDigital">$0.00 MXN</strong>
+                            <div class="rf-kpi rf-kpi-row fin-kpi">
+                                <div class="fin-kpi-top">
+                                    <span><i class="fa-solid fa-credit-card"></i> Tarjeta / transf. <small id="finanzasSubDigital">Pagos con tarjeta y transferencias</small></span>
+                                    <strong class="mono-text" id="finanzasDigital">$0.00 MXN</strong>
+                                </div>
+                                <div class="fin-kpi-pie"><span id="finanzasCntDigital">0 cobros</span><span id="finanzasPctDigital">0% del total</span></div>
                             </div>
-                            <div class="rf-kpi rf-kpi-row rf-kpi-accent">
-                                <span><i class="fa-solid fa-vault"></i> Total <small id="finanzasSubTotal">0 órdenes registradas</small></span>
-                                <strong class="mono-text" id="finanzasTotal">$0.00 MXN</strong>
+                            <div class="rf-kpi rf-kpi-row rf-kpi-accent fin-kpi">
+                                <div class="fin-kpi-top">
+                                    <span><i class="fa-solid fa-vault"></i> Total <small id="finanzasSubTotal">0 órdenes registradas</small></span>
+                                    <strong class="mono-text" id="finanzasTotal">$0.00 MXN</strong>
+                                </div>
+                                <div class="fin-kpi-pie"><span>Por cobrar (órdenes abiertas)</span><span id="finanzasPorCobrar">$0.00</span></div>
                             </div>
                         </div>
                     </section>
@@ -951,26 +967,12 @@
                     <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
                     <section class="table-section rf-rail-card">
                         <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</h3></div>
-                        <div class="rf-kpi-grid">
-                            <div class="rf-kpi">
-                                <span><i class="fa-solid fa-truck-fast"></i> Proveedores</span>
-                                <strong class="mono-text" id="provResumenTotal">0</strong>
-                            </div>
-                            <div class="rf-kpi">
-                                <span><i class="fa-solid fa-microchip"></i> Productos</span>
-                                <strong class="mono-text" id="provResumenProductos">0</strong>
-                            </div>
-                            <div class="rf-kpi">
-                                <span><i class="fa-solid fa-cubes"></i> Unidades</span>
-                                <strong class="mono-text" id="provResumenUnidades">0</strong>
-                            </div>                            <div class="rf-kpi">
-                                <span><i class="fa-solid fa-arrow-trend-down"></i> Stock bajo</span>
-                                <strong class="mono-text" id="provResumenBajo">0</strong>
-                            </div>
-                            <div class="rf-kpi rf-kpi-accent">
-                                <span><i class="fa-solid fa-sack-dollar"></i> Valor</span>
-                                <strong class="mono-text" id="provResumenValor">$0.00</strong>
-                            </div>
+                        <div class="rf-kpi-list">
+                            <div class="rf-kpi fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-truck-fast"></i> Proveedores</span><strong class="mono-text" id="provResumenTotal">0</strong></div></div>
+                            <div class="rf-kpi fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-microchip"></i> Productos</span><strong class="mono-text" id="provResumenProductos">0</strong></div></div>
+                            <div class="rf-kpi fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-cubes"></i> Unidades</span><strong class="mono-text" id="provResumenUnidades">0</strong></div></div>
+                            <div class="rf-kpi fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-arrow-trend-down"></i> Stock bajo</span><strong class="mono-text" id="provResumenBajo">0</strong></div></div>
+                            <div class="rf-kpi fin-kpi rf-kpi-accent"><div class="fin-kpi-top"><span><i class="fa-solid fa-sack-dollar"></i> Valor</span><strong class="mono-text" id="provResumenValor">$0.00</strong></div></div>
                         </div>
                     </section>
                     <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
@@ -1625,9 +1627,9 @@
 
     <!-- Scripts y Conexión con Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261209200203"></script>
-    <script src="reportes.js?v=20261209200203"></script>
-    <script src="dashboard.js?v=20261209200203"></script>
-    <script src="dashboard-extra.js?v=20261209200203"></script>
+    <script src="script.js?v=20261209214754"></script>
+    <script src="reportes.js?v=20261209214754"></script>
+    <script src="dashboard.js?v=20261209214754"></script>
+    <script src="dashboard-extra.js?v=20261209214754"></script>
 </body>
 </html>

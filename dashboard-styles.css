@@ -3375,7 +3375,6 @@ body {
 }
 .rf-kpi-row strong { font-size: 1.02rem; }
 .rf-kpi-row span small { order: 2; }
-
 .rf-inline-field { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .rf-inline-field label { color: #475569; font-size: .7rem; font-weight: 700; white-space: nowrap; }
 .rf-inline-field .admin-filter { flex: 1; min-width: 0; padding: 6px 9px; font-size: .76rem; }
@@ -3895,3 +3894,57 @@ button.carga-chip.carga-chip-activo b { color: #0f172a !important; }
 .carga-modal-reporte .rf-leyenda-filtros { margin: 0; }
 .carga-modal-reporte-btns { display: flex; gap: 6px; flex: none; }
 .carga-modal-reporte-btns .btn-secondary { width: auto; padding: 6px 14px; margin: 0; }
+
+/* ===== Columna derecha compacta (Finanzas, Resumen, Stock, Proveedores, Técnicos) =====
+   Tarjetas en renglones (icono + nombre a la izquierda, cantidad a la derecha) que llenan la columna,
+   columna de 330px y botones de reporte en columna. */
+@media (min-width: 1000px) and (min-height: 560px) {
+    :is(#tab-finanzas, #tab-inventario, #tab-proveedores, #tab-tecnicos).tab-content.rf-fit .rf-body.rf-body-justa { grid-template-columns: minmax(0, 1fr) 330px !important; }
+    #tab-admin.tab-content.rf-fit.active { grid-template-columns: minmax(0, 1fr) 330px !important; }
+}
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail > .rf-rail-grow { flex: 0 0 auto !important; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail > .rf-rail-card:not(.rf-rail-grow), :is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail > .fin-kpi-fill { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail .report-option-actions:not([hidden]) { display: grid !important; grid-template-columns: 1fr !important; gap: 8px; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-rail .report-option-actions > button { width: 100%; margin: 0 !important; justify-content: center; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-kpi-list { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; gap: 7px; padding: 8px 12px; min-height: 0; text-align: left; font-family: inherit; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-top > span { display: grid; grid-template-columns: 28px auto; column-gap: 10px; row-gap: 2px; align-items: center; font-size: .7rem; color: #475569; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-top > span i { grid-row: span 2; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: #e2e8f0; color: #64748b; font-size: .74rem; margin: 0; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-top > span small { margin: 0; font-size: .7rem; flex-basis: auto; display: block; text-transform: none; letter-spacing: 0; font-weight: 500; color: #94a3b8; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-top strong { font-size: .98rem; flex-shrink: 0; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-pie { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid #e2e8f0; font-size: .72rem; color: #64748b; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-pie span { display: inline; font-size: .72rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: inherit; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-pie span:last-child:not(:first-child) { font-weight: 600; color: #334155; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-kpi-accent .fin-kpi-top > span { color: #1e40af; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-kpi-accent .fin-kpi-top > span i { background: #dbeafe; color: #1e40af; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-kpi-accent .fin-kpi-pie { border-top-color: #bfdbfe; color: #3b5a9a; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .rf-kpi-accent .fin-kpi-pie span:last-child:not(:first-child) { color: #1e40af; }
+/* Tarjeta que lleva a otra pestaña (alerta de stock en Resumen) */
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link { cursor: pointer; background: #fffbeb; border-color: #fde68a; transition: border-color .15s; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link:hover { border-color: #f59e0b; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link .fin-kpi-top > span { color: #92400e; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link .fin-kpi-top > span i { background: #fef3c7; color: #d97706; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link strong { color: #b45309; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link .fin-kpi-pie { border-top-color: #fde68a; color: #92400e; }
+:is(#tab-finanzas, #tab-admin, #tab-inventario, #tab-proveedores, #tab-tecnicos) .fin-kpi-link .fin-kpi-pie i { font-size: .62rem; margin-left: 3px; }
+/* Stock: la tarjeta de valor del inventario llena la columna */
+#tab-inventario .inv-valor-card .inv-valor-total { flex: none; padding: 6px 12px; }
+#tab-inventario .inv-valor-card .inv-valor-total strong { font-size: 1.1rem; }
+#tab-inventario .inv-valor-detalle { flex: none; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; min-height: 0; }
+#tab-inventario .inv-valor-detalle > span { flex: none; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; min-height: 0; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #475569; }
+#tab-inventario .inv-valor-detalle > span b { font: 700 .98rem 'JetBrains Mono', monospace; letter-spacing: 0; color: #0f172a; }
+/* Stock (admin): acciones lado a lado para que quepan los renglones del valor */
+#tab-inventario .rf-rail-actions { flex-direction: row !important; gap: 8px; }
+#tab-inventario .rf-rail-actions > button { flex: 1 1 0; padding: 8px 10px; font-size: .78rem; white-space: nowrap; }
+#tab-inventario .inv-valor-detalle > span { min-height: 0; padding: 4px 12px; }
+#tab-inventario .inv-valor-detalle > span b { font-size: .92rem; }
+#tab-inventario .inv-valor-card { position: relative; }
+#tab-inventario .inv-valor-card .inv-valor-filtros { position: static; width: 100%; margin: 0 0 8px !important; }
+#tab-inventario .inv-valor-card .inv-valor-filtros select { padding: 4px 8px; font-size: .72rem; }
+#tab-inventario .inv-valor-card .inv-valor-total small { display: none; }
+/* Stock (admin): el total y los renglones crecen parejo para llenar la columna */
+#tab-inventario .rf-rail > .inv-valor-card { flex: 1 1 auto !important; }
+#tab-inventario .inv-valor-card .inv-valor-total { flex: 1 1 auto !important; justify-content: center; }
+#tab-inventario .inv-valor-detalle { flex: 3 1 auto !important; }
+#tab-inventario .inv-valor-detalle > span { flex: 1 1 auto !important; }

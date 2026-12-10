@@ -1275,6 +1275,23 @@ function refrescarFinanzasLocalAdmin() {
     poner('finanzasSubEfectivo', 'Cobros en efectivo');
     poner('finanzasSubDigital', 'Tarjeta y transferencia');
     poner('finanzasSubTotal', `${ordenesConIngreso} orden${ordenesConIngreso === 1 ? '' : 'es'} con cobro`);
+    // Detalle de cada tarjeta: número de cobros, % del total y saldo pendiente
+    let cntEfectivo = 0, cntDigital = 0, porCobrar = 0;
+    ordenesFiltradas.forEach(orden => {
+        const cobrado = cobradoOrdenFinanzasAdmin(orden);
+        if (cobrado > 0) {
+            const m = normalizarAdmin(orden.metodo_pago);
+            if (m.includes('tarjeta') || m.includes('transfer') || m.includes('digital')) cntDigital++; else cntEfectivo++;
+        }
+        if (!esOrdenFinalizada(orden) && !window.repairflowEstadoCancelado?.(orden.estatus)) porCobrar += Math.max(0, (Number(orden.costo) || 0) - cobrado);
+    });
+    const pct = v => total > 0 ? `${Math.round(v / total * 100)}% del total` : '0% del total';
+    const cobros = n => `${n} cobro${n === 1 ? '' : 's'}`;
+    poner('finanzasCntEfectivo', cobros(cntEfectivo));
+    poner('finanzasPctEfectivo', pct(efectivo));
+    poner('finanzasCntDigital', cobros(cntDigital));
+    poner('finanzasPctDigital', pct(digital));
+    poner('finanzasPorCobrar', fmt(porCobrar));
     poner('finLeyenda', textoFiltrosFinanzasAdmin());
     poner('finMostrando', `Mostrando: ${textoFiltrosFinanzasAdmin()} · ${ordenesConIngreso} movimiento(s)`);
     renderizarMovimientosFinancierosAdmin(ordenesFiltradas);
