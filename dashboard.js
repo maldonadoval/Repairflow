@@ -1394,24 +1394,15 @@ async function specReporteFinancieroAdmin() {
 // Reporte general del Resumen: mismo formato formal que Finanzas (reportes.js)
 function specReporteGeneralAdmin() {
     const periodo = document.getElementById('filtroOrdenesPeriodo')?.value || PERIODO_ORDENES_DEFAULT;
-    // El reporte usa exactamente los filtros de la tabla de órdenes del Resumen
-    const tecnicoFiltro = '';
-    const tecnicoTexto = document.getElementById('filtroOrdenesTecnico')?.value || 'Todos los técnicos';
+    // Reporte general = todo el taller en el periodo elegido. Los demás filtros de la tabla
+    // (cliente, equipo, técnico, estatus, costo) son búsquedas puntuales y no lo cambian.
     const periodoTexto = window.RFReporte ? window.RFReporte.textoFiltro('filtroOrdenesPeriodo') : periodo;
-    const ordenes = obtenerOrdenesFiltradasPanelAdmin();
+    const ordenes = obtenerOrdenesPeriodoPanelAdmin();
     const fin = calcularTotalesFinanzasAdmin(ordenes);
     const cobradoDe = o => (esOrdenFinalizada(o) ? Math.max(Number(o.costo) || 0, Number(o.anticipo) || 0) : (Number(o.anticipo) || 0));
     const cotizado = ordenes.reduce((s, o) => s + (Number(o.costo) || 0), 0);
-    const valorFiltro = id => document.getElementById(id)?.value?.trim() || '';
-    const filtros = [['Periodo', periodoTexto], ['Técnico', tecnicoTexto]];
-    if (valorFiltro('filtroOrdenesFolio')) filtros.push(['Folio (empieza con)', valorFiltro('filtroOrdenesFolio')]);
-    if (valorFiltro('filtroOrdenesCliente')) filtros.push(['Cliente', valorFiltro('filtroOrdenesCliente')]);
-    if (valorFiltro('filtroOrdenesDispositivo')) filtros.push(['Equipo', valorFiltro('filtroOrdenesDispositivo')]);
-    if (textoCostoFiltroAdmin()) filtros.push(['Costo', textoCostoFiltroAdmin()]);
-    if (valorFiltro('filtroOrdenesEstatus')) filtros.push(['Estatus', window.RFReporte ? window.RFReporte.textoFiltro('filtroOrdenesEstatus') : valorFiltro('filtroOrdenesEstatus')]);
-    // Si el reporte es de un solo técnico no hacen falta las pestañas por técnico ni de personal
-    const unTecnicoElegido = Boolean(tecnicoFiltro || valorFiltro('filtroOrdenesTecnico'));
-    const variosTecnicos = !unTecnicoElegido && new Set(ordenes.map(o => normalizarAdmin(o.tecnico || 'Sin asignar'))).size > 1;
+    const filtros = [['Periodo', periodoTexto], ['Alcance', 'Todo el taller']];
+    const variosTecnicos = new Set(ordenes.map(o => normalizarAdmin(o.tecnico || 'Sin asignar'))).size > 1;
     const filas = ordenes.map(o => {
         const cobrado = cobradoDe(o);
         return [String(o.fecha || o.created_at || '').slice(0, 10), `#${o.folio || ''}`, o.cliente_nombre || 'Cliente',
@@ -1420,7 +1411,7 @@ function specReporteGeneralAdmin() {
     });
     return {
         titulo: 'Reporte general del taller',
-        descripcion: 'Órdenes, cobros y desempeño del personal según el periodo y los filtros elegidos en el Resumen.',
+        descripcion: 'Órdenes, cobros y desempeño del personal de todo el taller en el periodo elegido.',
         archivo: `RepairFlow_Reporte_General_${periodo}`,
         filtros,
         resumen: [
@@ -2461,9 +2452,16 @@ function poblarFiltroTecnicosOrdenesAdmin() {
     window.RFCombo.attach(document.getElementById('filtroOrdenesDispositivo'), opcionesEquiposOrdenesAdmin);
 }
 
-function obtenerOrdenesFiltradasPanelAdmin() {
+// Órdenes del periodo elegido, sin los demás filtros de la tabla.
+// Los indicadores y el reporte general del Resumen usan solo esto: cliente, equipo, técnico,
+// estatus y costo son búsquedas puntuales de la tabla y no deben cambiar el resumen del taller.
+function obtenerOrdenesPeriodoPanelAdmin() {
     const periodo = document.getElementById('filtroOrdenesPeriodo')?.value || PERIODO_ORDENES_DEFAULT;
-    const enPeriodo = new Set(filtrarPorPeriodo(cacheOrdenes.map(o => ({ o, f: o.fecha || o.created_at })), 'f', periodo, rangoFiltroFechaAdmin('filtroOrdenesPeriodo')).map(x => x.o));
+    return filtrarPorPeriodo(cacheOrdenes.map(o => ({ o, f: o.fecha || o.created_at })), 'f', periodo, rangoFiltroFechaAdmin('filtroOrdenesPeriodo')).map(x => x.o);
+}
+
+function obtenerOrdenesFiltradasPanelAdmin() {
+    const enPeriodo = new Set(obtenerOrdenesPeriodoPanelAdmin());
     const f = leerFiltrosTablaAdmin();
     return cacheOrdenes.filter(orden => enPeriodo.has(orden) && coincideFiltrosTablaAdmin(orden, f));
 }
@@ -2619,7 +2617,7 @@ function renderizarOrdenesPanelAdmin() {
     const filtradas = obtenerOrdenesFiltradasPanelAdmin();
     const visibles = window.repairflowPaginar('admin-orders', filtradas, 5, 'paginadorOrdenesAdmin', renderizarOrdenesPanelAdmin);
     if (resumen) resumen.textContent = `Mostrando: ${textoFiltrosResumenAdmin()} · ${filtradas.length} orden(es)`;
-    actualizarTarjetasResumenAdmin(filtradas);
+    actualizarTarjetasResumenAdmin(obtenerOrdenesPeriodoPanelAdmin());
     if (!filtradas.length) {
         tbody.innerHTML = '<tr><td colspan="7" class="admin-empty">No hay órdenes en este periodo con esos filtros. Prueba con un periodo más amplio.</td></tr>';
         return;
@@ -2673,25 +2671,26 @@ function textoFiltrosResumenAdmin() {
 
 let stockResumenSolicitado = false;
 function actualizarTarjetasResumenAdmin(filtradas) {
+    // "filtradas" = todas las órdenes del periodo (ver obtenerOrdenesPeriodoPanelAdmin)
     const poner = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     const periodoSel = document.getElementById('filtroOrdenesPeriodo');
     const etiquetaCorta = ({ hoy: 'Hoy', ayer: 'Ayer', semana: '7 días', semana_actual: 'Esta semana', dias30: '30 días', mes: 'Este mes', mes_pasado: 'Mes pasado', rango: 'Rango', todo: 'Todo' })[periodoSel?.value || PERIODO_ORDENES_DEFAULT];
     const cobrado = filtradas.reduce((s, o) => s + (esOrdenFinalizada(o) ? Math.max(Number(o.costo) || 0, Number(o.anticipo) || 0) : (Number(o.anticipo) || 0)), 0);
     poner('resIngresosPeriodo', etiquetaCorta);
     poner('resIngresos', `$${cobrado.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-    poner('resIngresosSub', `Cobrado de ${filtradas.length} orden(es) filtradas`);
+    poner('resIngresosSub', `Cobrado de ${filtradas.length} orden(es) del periodo`);
     const grupo = o => window.repairflowGrupoEstado?.(o.estatus) || normalizarAdmin(o.estatus);
     const listas = filtradas.filter(o => grupo(o) === 'listo' || normalizarAdmin(o.estatus).includes('listo')).length;
     const entregadas = filtradas.filter(o => grupo(o) === 'entregado').length;
     const enProceso = filtradas.filter(o => !esOrdenFinalizada(o) && !['cancelado', 'resguardo', 'listo'].includes(grupo(o))).length;
     poner('resOrdenes', String(filtradas.length));
     poner('resOrdenesSub', `${listas} listas · ${enProceso} en proceso · ${entregadas} entregadas`);
-    poner('resReporteFiltros', textoFiltrosResumenAdmin());
+    poner('resReporteFiltros', `${window.RFReporte ? window.RFReporte.textoFiltro('filtroOrdenesPeriodo') : etiquetaCorta} · todo el taller`);
 
     const refs = (typeof cacheRefacciones !== 'undefined' && Array.isArray(cacheRefacciones)) ? cacheRefacciones : [];
     if (!refs.length && !stockResumenSolicitado && typeof cargarInventarioCompleto === 'function') {
         stockResumenSolicitado = true;
-        Promise.resolve(cargarInventarioCompleto()).then(() => actualizarTarjetasResumenAdmin(obtenerOrdenesFiltradasPanelAdmin())).catch(() => {});
+        Promise.resolve(cargarInventarioCompleto()).then(() => actualizarTarjetasResumenAdmin(obtenerOrdenesPeriodoPanelAdmin())).catch(() => {});
     }
     const activas = refs.filter(r => r.activo !== false);
     const bajo = activas.filter(r => (Number(r.stock) || 0) <= 3);
