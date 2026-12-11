@@ -8,7 +8,7 @@
     <!-- Favicon de Digital Processes -->
     <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
     
-    <link rel="stylesheet" href="dashboard-styles.css?v=20261210307000">
+    <link rel="stylesheet" href="dashboard-styles.css?v=20261210313000">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -256,7 +256,7 @@
             }
         }
     </style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261210307000">
+<link rel="stylesheet" href="rf-topbar.css?v=20261210313000">
 </head>
 <body>
     <!-- Barra Superior -->
@@ -1810,37 +1810,57 @@
             <div class="carga-modal-filtros" id="cargaModalFiltros">
                 <div class="filter-field carga-filtro-buscar">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="cargaFiltroBuscar" placeholder="Folio, equipo, cliente o falla..." aria-label="Buscar en la carga">
+                    <input type="text" id="cargaFiltroBuscar" placeholder="Buscar folio o cliente" aria-label="Buscar por folio o cliente" autocomplete="off">
                 </div>
-                <select id="cargaFiltroAlcance" class="admin-filter" aria-label="Órdenes a mostrar">
-                    <option value="activas">Activas en taller</option>
-                    <option value="finalizadas">Finalizadas / entregadas</option>
-                    <option value="todas">Todas sus órdenes</option>
-                </select>
+                <div class="filter-field carga-filtro-equipo">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    <input type="text" id="cargaFiltroEquipo" placeholder="Equipo" aria-label="Equipo" autocomplete="off" data-rf-combo>
+                </div>
+                <select id="cargaFiltroTipo" class="admin-filter" aria-label="Tipo de equipo"><option value="">Todo tipo de equipo</option></select>
                 <select id="cargaFiltroEstatus" class="admin-filter" aria-label="Estatus"><option value="">Todos los estatus</option></select>
                 <select id="cargaFiltroPrioridad" class="admin-filter" aria-label="Prioridad">
                     <option value="">Toda prioridad</option>
                     <option value="urgente">Urgente</option>
+                    <option value="garantia">Garantía</option>
                     <option value="normal">Normal</option>
-                    <option value="garantia">Garantía / reingreso</option>
                 </select>
-                <select id="cargaFiltroCita" class="admin-filter" aria-label="Fecha de cita">
-                    <option value="">Cualquier fecha</option>
-                    <option value="hoy">Cita hoy</option>
-                    <option value="semana">Próximos 7 días</option>
-                    <option value="vencidas">Cita vencida</option>
-                    <option value="sin">Sin cita</option>
-                </select>
-                <select id="cargaFiltroTipo" class="admin-filter" aria-label="Tipo de equipo"><option value="">Todo tipo de equipo</option></select>
-                <select id="cargaFiltroOrden" class="admin-filter" aria-label="Ordenar">
-                    <option value="cita">Ordenar: cita más próxima</option>
-                    <option value="reciente">Ordenar: ingreso más reciente</option>
-                    <option value="prioridad">Ordenar: urgentes primero</option>
-                </select>
+                <div class="rf-pop rf-pop-fecha" id="popFechaCargaTec" data-por-defecto="todo">
+                    <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                        <i class="fa-regular fa-calendar"></i><span class="rf-pop-label">Cita: todas</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                    </button>
+                    <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de cita" hidden>
+                        <div class="rf-pop-title">Fecha de cita</div>
+                        <div class="rf-pop-chips">
+                            <button type="button" data-periodo="hoy">Hoy</button>
+                            <button type="button" data-periodo="manana">Mañana</button>
+                            <button type="button" data-periodo="semana_cita">Esta semana</button>
+                            <button type="button" data-periodo="proximos7">Próximos 7 días</button>
+                            <button type="button" data-periodo="sin">Sin cita</button>
+                            <button type="button" data-periodo="todo">Todas las citas</button>
+                        </div>
+                        <div class="rf-pop-title">Rango personalizado</div>
+                        <div class="rf-pop-range">
+                            <label>Desde<input type="date" id="cargaTecDesde" data-rango="desde"></label>
+                            <label>Hasta<input type="date" id="cargaTecHasta" data-rango="hasta"></label>
+                        </div>
+                        <div class="rf-pop-actions">
+                            <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a todas las citas"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                            <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                        </div>
+                    </div>
+                    <select id="cargaFiltroCita" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                        <option value="todo" selected>Cita: todas</option>
+                        <option value="hoy">Cita: hoy</option>
+                        <option value="manana">Cita: mañana</option>
+                        <option value="semana_cita">Cita: esta semana</option>
+                        <option value="proximos7">Cita: próximos 7 días</option>
+                        <option value="sin">Sin cita</option>
+                        <option value="rango">Rango personalizado</option>
+                    </select>
+                </div>
                 <button type="button" class="btn-secondary" id="cargaFiltroLimpiar" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
             </div>
-            <div id="cargaModalChips" class="carga-modal-chips"></div>
-            <table class="orders-table carga-modal-tabla">
+                        <table class="orders-table carga-modal-tabla">
                 <thead>
                     <tr>
                         <th>Folio</th>
@@ -1853,7 +1873,7 @@
             </table>
             <div id="cargaModalPaginador" class="carga-modal-pager"></div>
             <div class="carga-modal-reporte">
-                <p class="rf-leyenda-filtros"><i class="fa-solid fa-circle-info"></i> El reporte usa los filtros y el contador elegidos arriba.</p>
+                <p class="rf-leyenda-filtros"><i class="fa-solid fa-circle-info"></i> El reporte usa los filtros elegidos arriba.</p>
                 <div class="carga-modal-reporte-btns">
                     <button type="button" class="btn-secondary" id="btnExcelCargaModal"><i class="fa-solid fa-file-excel"></i> Excel</button>
                     <button type="button" class="btn-secondary" id="btnPdfCargaModal"><i class="fa-solid fa-file-pdf"></i> PDF</button>
@@ -1895,12 +1915,12 @@
 
     <!-- Scripts y Conexión con Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261210307000"></script>
-    <script src="reportes.js?v=20261210307000"></script>
-    <script src="rf-confirmar.js?v=20261210307000"></script>
-    <script src="rf-asignar-cita.js?v=20261210307000"></script>
-    <script src="rf-combo.js?v=20261210307000"></script>
-    <script src="dashboard.js?v=20261210307000"></script>
-    <script src="dashboard-extra.js?v=20261210307000"></script>
+    <script src="script.js?v=20261210313000"></script>
+    <script src="reportes.js?v=20261210313000"></script>
+    <script src="rf-confirmar.js?v=20261210313000"></script>
+    <script src="rf-asignar-cita.js?v=20261210313000"></script>
+    <script src="rf-combo.js?v=20261210313000"></script>
+    <script src="dashboard.js?v=20261210313000"></script>
+    <script src="dashboard-extra.js?v=20261210313000"></script>
 </body>
 </html>

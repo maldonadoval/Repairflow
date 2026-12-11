@@ -4351,3 +4351,13 @@ button.carga-chip.carga-chip-activo b { color: #0f172a !important; }
 #tab-tecnicos [data-panel-tecnicos="pendientes"] .orders-table th:nth-child(3) { width: 32% !important; }
 #tab-tecnicos [data-panel-tecnicos="pendientes"] .orders-table th:nth-child(4) { width: 16% !important; }
 #tab-tecnicos [data-panel-tecnicos="pendientes"] .orders-table th:nth-child(5) { width: 15% !important; }
+
+/* Ventana "Ver carga" del técnico: 2 filas de filtros (buscador folio/cliente, equipo, tipo · estatus, prioridad, fecha, limpiar) */
+.carga-modal-filtros { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.carga-modal-filtros .carga-filtro-buscar { grid-column: span 2; }
+.carga-modal-filtros .carga-filtro-equipo { grid-column: span 1; min-width: 0; }
+.carga-modal-filtros .carga-filtro-equipo input { font-size: .76rem; min-width: 0; width: 100%; }
+.carga-modal-filtros #cargaFiltroLimpiar { grid-column: auto !important; }
+.carga-modal-filtros .rf-pop { min-width: 0; }
+.carga-modal-filtros .rf-pop-btn { width: 100%; }
+@media (max-width: 700px) { .carga-modal-filtros { grid-template-columns: 1fr 1fr !important; } }

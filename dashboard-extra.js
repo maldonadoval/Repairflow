@@ -2277,7 +2277,7 @@
                     <span><b>Fecha de cita:</b> ${mostrarFecha(fechaCitaOrden(orden))}</span>
                 </div>
                 <div class="order-detail-actions">
-                    <button class="btn-action" data-folio="${esc(orden.folio)}">Cambiar técnico</button>
+                    <button type="button" class="btn-action" data-admin-action="cambiar-tecnico" data-folio="${esc(orden.folio)}"><i class="fa-solid fa-user-pen"></i> Cambiar técnico</button>
                     <button type="button" class="btn-mini btn-mini-danger" data-admin-action="cancelar-orden-extra" data-folio="${esc(orden.folio)}">Cancelar</button>
                     <button type="button" class="btn-mini btn-mini-danger" data-admin-action="eliminar-orden-extra" data-folio="${esc(orden.folio)}">Eliminar</button>
                 </div></td>
@@ -2507,8 +2507,8 @@
     }
 
     // Rango del panel "Cita" (fechas de cita: incluye días que vienen)
-    function rangoCitaPendientesAdmin() {
-        const sel = document.getElementById('pendCita');
+    function rangoCitaPendientesAdmin(idSelect = 'pendCita') {
+        const sel = document.getElementById(idSelect);
         const cita = sel?.value || 'todo';
         const hoyD = new Date();
         const iso = d => isoLocalAdmin(d);
@@ -2640,11 +2640,18 @@
     }
 
     // ---------- Asignar: misma ventana "Asignar cita" de Recepción (rf-asignar-cita.js) ----------
-    async function abrirAsignarTecnicoAdmin(folio) {
+    // opts.cambio: viene de "Cambiar técnico" (Órdenes en taller). Al guardar, la orden deja
+    // la agenda del técnico anterior, así que ese espacio queda libre solo.
+    async function abrirAsignarTecnicoAdmin(folio, opts = {}) {
         await Promise.all([cargarOrdenes(true), cargarTecnicos()]);
         const orden = obtenerOrdenesBase().find(o => String(o.folio) === String(folio));
         if (!orden) { mostrarToastAdmin('Orden no encontrada', `No se encontró el folio #${folio}.`, 'error'); return; }
         if (!window.rfAsignarCita) { mostrarToastAdmin('No disponible', 'No se cargó la ventana de citas.', 'error'); return; }
+        const anterior = String(orden.tecnico || '').trim();
+        const cambio = Boolean(opts.cambio && anterior && normalizar(anterior) !== 'sin asignar');
+        // Para cambiar de técnico no se ofrece el mismo que ya la tiene
+        let tecnicos = tecnicosAsignables();
+        if (cambio) { const otros = tecnicos.filter(t => normalizar(t.nombre) !== normalizar(anterior)); if (otros.length) tecnicos = otros; }
 
         const A = window.RFAgenda;
         const fechaOrig = orden.fecha_cita ? String(orden.fecha_cita).slice(0, 10) : '';
@@ -2653,18 +2660,18 @@
         const citaTxt = fechaOrig ? `cita original ${mostrarFecha(fechaOrig)}${ini != null ? ' ' + A.aHora(ini) + (fin ? '–' + A.aHora(fin) : '') : ''}` : 'sin cita';
         const resultado = await window.rfAsignarCita.abrir({
             ordenes: obtenerOrdenesBase(),
-            tecnicos: tecnicosAsignables(),
+            tecnicos,
             fecha: fechaOrig,
             excluirFolio: orden.folio,
             duracion: ini != null && fin != null ? fin - ini : 0,
-            titulo: `Reasignar · #${orden.folio}`,
-            subtitulo: `${orden.equipo || 'Equipo'}${orden.cliente_nombre ? ' · ' + orden.cliente_nombre : ''} · ${citaTxt}`,
-            textoBoton: 'Asignar'
+            titulo: cambio ? `Cambiar técnico · #${orden.folio}` : `Reasignar · #${orden.folio}`,
+            subtitulo: `${orden.equipo || 'Equipo'}${orden.cliente_nombre ? ' · ' + orden.cliente_nombre : ''}${cambio ? ' · ahora con ' + anterior : ''} · ${citaTxt}`,
+            textoBoton: cambio ? 'Cambiar técnico' : 'Asignar'
         });
-        if (resultado) await guardarAsignacionAdmin(orden, resultado);
+        if (resultado) await guardarAsignacionAdmin(orden, resultado, cambio ? anterior : '');
     }
 
-    async function guardarAsignacionAdmin(orden, r) {
+    async function guardarAsignacionAdmin(orden, r, anterior = '') {
         const cambios = { tecnico: r.tecnico, fecha_cita: r.fecha, hora_cita: r.inicio, hora_fin: r.fin };
         const { data, error } = await supabaseClient.from('ordenes').update(cambios).eq('folio', orden.folio).select('folio');
         if (error || !Array.isArray(data) || !data.length) {
@@ -2675,12 +2682,13 @@
             await supabaseClient.from('historial_orden').insert([{
                 folio: orden.folio,
                 usuario: localStorage.getItem('userName') || 'Administrador',
-                accion: 'Técnico asignado',
-                detalle: `${r.tecnico} · cita ${mostrarFecha(r.fecha)} ${r.inicio}–${r.fin}`
+                accion: anterior ? 'Técnico cambiado' : 'Técnico asignado',
+                detalle: `${anterior ? 'De ' + anterior + ' a ' : ''}${r.tecnico} · cita ${mostrarFecha(r.fecha)} ${r.inicio}–${r.fin}`
             }]);
         } catch (_) { /* el historial es informativo */ }
         Object.assign(orden, cambios);
-        mostrarToastAdmin('Técnico asignado', `#${orden.folio} quedó con ${r.tecnico} el ${mostrarFecha(r.fecha)} de ${r.inicio} a ${r.fin}.`);
+        if (anterior) mostrarToastAdmin('Técnico cambiado', `#${orden.folio} pasó de ${anterior} a ${r.tecnico} el ${mostrarFecha(r.fecha)} de ${r.inicio} a ${r.fin}. El espacio de ${anterior} quedó libre.`);
+        else mostrarToastAdmin('Técnico asignado', `#${orden.folio} quedó con ${r.tecnico} el ${mostrarFecha(r.fecha)} de ${r.inicio} a ${r.fin}.`);
         renderPendientesAdmin(false);
         renderGestionTecnicos(false);
         if (!document.querySelector('[data-panel-tecnicos="carga"]')?.hidden) cargarCargaTrabajoActiva(false);
@@ -2746,23 +2754,34 @@
     }
 
     let cargaModalEstado = { nombre: '', pagina: 0 };
-    const CARGA_FILTROS = ['cargaFiltroBuscar', 'cargaFiltroAlcance', 'cargaFiltroEstatus', 'cargaFiltroPrioridad', 'cargaFiltroCita', 'cargaFiltroTipo', 'cargaFiltroOrden'];
+    const CARGA_FILTROS = ['cargaFiltroBuscar', 'cargaFiltroEquipo', 'cargaFiltroEstatus', 'cargaFiltroPrioridad', 'cargaFiltroTipo'];
+    let cargaFiltrosListos = false;
+    // Combo de equipo y panel de fecha de la ventana de carga (una sola vez)
+    function prepararFiltrosCargaModal() {
+        if (cargaFiltrosListos) return;
+        cargaFiltrosListos = true;
+        const ordenesDelTec = () => (construirTecnicosMetricas().find(t => t.nombre === cargaModalEstado.nombre)?.ordenes) || [];
+        if (window.RFCombo) window.RFCombo.attach(document.getElementById('cargaFiltroEquipo'), () => ordenesDelTec().map(o => String(o.equipo || '').trim()).filter(Boolean));
+        const pop = document.getElementById('popFechaCargaTec');
+        if (pop && typeof window.inicializarFiltroFechaAdmin === 'function') window.inicializarFiltroFechaAdmin(pop, () => { cargaModalEstado.pagina = 0; renderizarCargaModalAdmin(); });
+    }
 
     // Abre la ventana de carga de un técnico con los filtros reiniciados
     function verCargaDeTecnicoAdmin(nombreCodificado) {
         let nombre = nombreCodificado || '';
         try { nombre = decodeURIComponent(nombre); } catch (_) {}
         cargaModalEstado = { nombre, pagina: 0 };
+        prepararFiltrosCargaModal();
         limpiarFiltrosCargaModal(false);
         renderizarCargaModalAdmin();
         abrirModal('modalCargaTecnicoAdmin');
     }
 
     function limpiarFiltrosCargaModal(renderizar = true) {
-        const valores = { cargaFiltroAlcance: 'activas', cargaFiltroOrden: 'cita' };
-        CARGA_FILTROS.forEach(id => { const el = document.getElementById(id); if (el) el.value = valores[id] || ''; });
+        CARGA_FILTROS.forEach(id => { const el = document.getElementById(id); if (el) { el.value = ''; el.rfComboSync?.(); } });
+        const pop = document.getElementById('popFechaCargaTec');
+        if (pop) window.limpiarFiltroFechaAdmin?.(pop);
         cargaModalEstado.pagina = 0;
-        cargaModalEstado.chip = '';
         if (renderizar) renderizarCargaModalAdmin();
     }
 
@@ -2779,80 +2798,72 @@
         const tec = construirTecnicosMetricas().find(t => t.nombre === nombre);
         const todas = (tec && tec.ordenes) || [];
         const val = id => document.getElementById(id)?.value || '';
-        const alcance = val('cargaFiltroAlcance') || 'activas';
-        const base = alcance === 'activas' ? todas.filter(ordenActivaEnTaller)
-            : alcance === 'finalizadas' ? todas.filter(o => !ordenActivaEnTaller(o)) : todas;
+        const base = todas;
 
-        // Opciones según las órdenes del técnico en el alcance elegido
-        llenarSelectCarga('cargaFiltroEstatus', [...new Set(base.map(o => o.estatus || 'Recibido'))].sort((a, b) => a.localeCompare(b, 'es')), 'Todos los estatus');
+        // Misma regla que la etiqueta "Vencida": la cita ya terminó y el equipo sigue en taller (no listo ni entregado)
+        const esVencida = o => Boolean(window.repairflowOrdenVencida?.(o));
+        // Siempre todos los estatus del sistema (en su orden), más cualquier otro que traigan las órdenes, y "Vencidas"
+        const estatusSel = document.getElementById('cargaFiltroEstatus');
+        const estatusPrevio = estatusSel?.value || '';
+        const catalogo = (window.REPAIRFLOW_ESTADOS || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)).map(e => e.nombre);
+        const extras = [...new Set(base.map(o => o.estatus || 'Recibido'))].filter(n => !catalogo.some(c => normalizar(c) === normalizar(n))).sort((a, b) => a.localeCompare(b, 'es'));
+        llenarSelectCarga('cargaFiltroEstatus', [...catalogo, ...extras], 'Todos los estatus');
+        if (estatusSel) {
+            estatusSel.querySelector('option')?.insertAdjacentHTML('afterend', '<option value="__vencidas">Vencidas</option>');
+            if (estatusPrevio === '__vencidas') estatusSel.value = '__vencidas';
+        }
         llenarSelectCarga('cargaFiltroTipo', [...new Set(base.map(o => o.tipo_dispositivo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), 'Todo tipo de equipo');
 
         const hoy = hoyISO();
-        const enSemana = (() => { const d = new Date(`${hoy}T12:00:00`); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); })();
         const citaDe = o => String(o.fecha_cita || '').slice(0, 10);
+        // Un solo buscador: folio (empieza con) o nombre del cliente
         const texto = normalizar(val('cargaFiltroBuscar'));
+        const textoFolio = texto.replace(/[#\s]/g, '');
+        const equipo = normalizar(val('cargaFiltroEquipo'));
         const estatus = val('cargaFiltroEstatus');
         const prioridad = val('cargaFiltroPrioridad');
-        const cita = val('cargaFiltroCita');
         const tipo = val('cargaFiltroTipo');
-        const orden = val('cargaFiltroOrden') || 'cita';
+        const { cita, desde, hasta } = rangoCitaPendientesAdmin('cargaFiltroCita');
 
-        let lista = base.filter(o => {
-            if (texto && !normalizar([o.folio, o.equipo, o.tipo_dispositivo, o.cliente_nombre, o.falla, o.diagnostico].join(' ')).includes(texto)) return false;
-            if (estatus && (o.estatus || 'Recibido') !== estatus) return false;
-            if (prioridad && normalizar(o.prioridad || 'normal') !== prioridad) return false;
+        const lista = base.filter(o => {
+            if (texto && !(textoFolio && normalizar(o.folio).replace(/[#\s]/g, '').startsWith(textoFolio)) && !normalizar(o.cliente_nombre).includes(texto)) return false;
+            if (equipo && !normalizar(`${o.equipo} ${o.tipo_dispositivo || ''}`).includes(equipo)) return false;
+            // Cada estatus muestra lo que tiene esa etiqueta; las vencidas solo salen en "Vencidas"
+            if (estatus === '__vencidas') { if (!esVencida(o)) return false; }
+            else if (estatus && (normalizar(o.estatus || 'Recibido') !== normalizar(estatus) || esVencida(o))) return false;
+            if (prioridad && prioridadPendiente(o) !== prioridad) return false;
             if (tipo && o.tipo_dispositivo !== tipo) return false;
             const c = citaDe(o);
-            if (cita === 'hoy' && c !== hoy) return false;
-            if (cita === 'semana' && !(c >= hoy && c <= enSemana)) return false;
-            if (cita === 'vencidas' && !(c && c < hoy)) return false;
-            if (cita === 'sin' && c) return false;
+            if (cita === 'sin') { if (c) return false; }
+            else if (desde || hasta) {
+                if (!c) return false;
+                if (desde && c < desde) return false;
+                if (hasta && c > hasta) return false;
+            }
             return true;
         });
-        const peso = o => (normalizar(o.prioridad) === 'urgente' ? 0 : normalizar(o.prioridad) === 'garantia' ? 1 : 2);
-        lista.sort((a, b) => {
-            if (orden === 'reciente') return String(fechaRegistroOrden(b)).localeCompare(String(fechaRegistroOrden(a)));
-            if (orden === 'prioridad' && peso(a) !== peso(b)) return peso(a) - peso(b);
-            return (citaDe(a) || '9999').localeCompare(citaDe(b) || '9999') || String(a.hora_cita || '').localeCompare(String(b.hora_cita || ''));
-        });
-
-        // Contadores sobre lo filtrado; al pulsar un contador se muestran solo esas órdenes
-        const esUrgente = o => normalizar(o.prioridad) === 'urgente';
-        const esDeHoy = o => citaDe(o) === hoy;
-        const esVencida = o => citaDe(o) && citaDe(o) < hoy && ordenActivaEnTaller(o);
-        const urgentes = lista.filter(esUrgente).length;
-        const deHoy = lista.filter(esDeHoy).length;
-        const vencidas = lista.filter(esVencida).length;
-        const totalFiltradas = lista.length;
-        const chip = cargaModalEstado.chip || '';
-        if (chip === 'hoy') lista = lista.filter(esDeHoy);
-        else if (chip === 'urgentes') lista = lista.filter(esUrgente);
-        else if (chip === 'vencidas') lista = lista.filter(esVencida);
+        // Primero lo que sigue en taller, por cita más próxima; sin cita y finalizadas al final
+        lista.sort((a, b) => Number(ordenActivaEnTaller(b)) - Number(ordenActivaEnTaller(a))
+            || (citaDe(a) || '9999').localeCompare(citaDe(b) || '9999')
+            || String(a.hora_cita || '').localeCompare(String(b.hora_cita || '')));
         cargaModalEstado.listaFiltrada = lista;
 
         const porPagina = 6;
         const paginas = Math.max(1, Math.ceil(lista.length / porPagina));
         const actual = Math.min(Math.max(0, cargaModalEstado.pagina), paginas - 1);
         cargaModalEstado.pagina = actual;
-        const nombreAlcance = { activas: 'activa(s) en taller', finalizadas: 'finalizada(s)', todas: 'en total' }[alcance];
 
         const titulo = document.getElementById('cargaModalTitulo');
         if (titulo) titulo.innerHTML = `<i class="fa-solid fa-list-check"></i> Carga de ${esc(nombre)}`;
         const resumen = document.getElementById('cargaModalResumen');
         if (resumen) { resumen.textContent = ''; resumen.hidden = true; }
-        const chips = document.getElementById('cargaModalChips');
-        if (chips) chips.innerHTML = `
-            <button type="button" class="carga-chip${!chip ? ' carga-chip-activo' : ''}" data-carga-chip="" title="Ver todas"><b>${totalFiltradas}</b> mostradas</button>
-            <button type="button" class="carga-chip${chip === 'hoy' ? ' carga-chip-activo' : ''}" data-carga-chip="hoy" title="Ver solo las que tienen cita hoy"><b>${deHoy}</b> con cita hoy</button>
-            <button type="button" class="carga-chip${urgentes ? ' carga-chip-alerta' : ''}${chip === 'urgentes' ? ' carga-chip-activo' : ''}" data-carga-chip="urgentes" title="Ver solo las urgentes"><b>${urgentes}</b> urgentes</button>
-            <button type="button" class="carga-chip${vencidas ? ' carga-chip-aviso' : ''}${chip === 'vencidas' ? ' carga-chip-activo' : ''}" data-carga-chip="vencidas" title="Ver solo las de cita vencida"><b>${vencidas}</b> con cita vencida</button>`;
 
         const tbody = document.getElementById('cargaModalTabla');
         if (tbody) {
             const visibles = lista.slice(actual * porPagina, actual * porPagina + porPagina);
             tbody.innerHTML = visibles.length ? visibles.map(o => {
                 const c = citaDe(o);
-                const vencida = c && c < hoy && ordenActivaEnTaller(o);
+                const vencida = esVencida(o);
                 const urgente = normalizar(o.prioridad) === 'urgente';
                 return `<tr>
                     <td><span class="folio-chip">#${esc(o.folio)}</span>${urgente ? '<small class="carga-urgente">Urgente</small>' : ''}</td>
@@ -2887,13 +2898,12 @@
         if (CARGA_FILTROS.includes(e.target.id)) { cargaModalEstado.pagina = 0; renderizarCargaModalAdmin(); }
     });
     document.addEventListener('input', (e) => {
-        if (e.target.id === 'cargaFiltroBuscar') { cargaModalEstado.pagina = 0; renderizarCargaModalAdmin(); }
+        if (e.target.id === 'cargaFiltroBuscar' || e.target.id === 'cargaFiltroEquipo') { cargaModalEstado.pagina = 0; renderizarCargaModalAdmin(); }
     });
     // Reporte (Excel / PDF) de la carga del técnico con los filtros y el contador elegidos en la ventana
     function specCargaModalAdmin() {
         const lista = cargaModalEstado.listaFiltrada || [];
         const filtro = (id, vacio) => window.RFReporte.textoFiltro(id, vacio);
-        const chips = { hoy: 'Solo con cita hoy', urgentes: 'Solo urgentes', vencidas: 'Solo con cita vencida' };
         const hoy = hoyISO();
         const citaDe = o => String(o.fecha_cita || '').slice(0, 10);
         return {
@@ -2902,19 +2912,18 @@
             archivo: `RepairFlow_Carga_${cargaModalEstado.nombre}`,
             filtros: [
                 ['Técnico', cargaModalEstado.nombre],
-                ['Órdenes', filtro('cargaFiltroAlcance')],
+                ['Folio / cliente', filtro('cargaFiltroBuscar', 'Sin búsqueda')],
+                ['Equipo', filtro('cargaFiltroEquipo', 'Todos')],
+                ['Tipo de equipo', filtro('cargaFiltroTipo')],
                 ['Estatus', filtro('cargaFiltroEstatus')],
                 ['Prioridad', filtro('cargaFiltroPrioridad')],
-                ['Cita', filtro('cargaFiltroCita')],
-                ['Tipo de equipo', filtro('cargaFiltroTipo')],
-                ['Búsqueda', filtro('cargaFiltroBuscar', 'Sin búsqueda')],
-                ['Contador', chips[cargaModalEstado.chip] || 'Todas las mostradas']
+                ['Cita', filtro('cargaFiltroCita')]
             ],
             resumen: [
                 { etiqueta: 'Órdenes', valor: lista.length, tipo: 'numero' },
                 { etiqueta: 'Urgentes', valor: lista.filter(o => normalizar(o.prioridad) === 'urgente').length, tipo: 'numero' },
                 { etiqueta: 'Con cita hoy', valor: lista.filter(o => citaDe(o) === hoy).length, tipo: 'numero' },
-                { etiqueta: 'Cita vencida', valor: lista.filter(o => citaDe(o) && citaDe(o) < hoy && ordenActivaEnTaller(o)).length, tipo: 'numero' }
+                { etiqueta: 'Vencidas', valor: lista.filter(o => window.repairflowOrdenVencida?.(o)).length, tipo: 'numero' }
             ],
             columnas: [
                 { titulo: 'Folio', tipo: 'texto', ancho: 11 },
@@ -3414,6 +3423,8 @@
                     await cambiarActivoTecnico(tec, true);
                 } else if (accion === 'asignar-pendiente') {
                     await abrirAsignarTecnicoAdmin(folio);
+                } else if (accion === 'cambiar-tecnico') {
+                    await abrirAsignarTecnicoAdmin(folio, { cambio: true });
                 } else if (accion === 'eliminar-tecnico') {
                     const tec = buscarTecnico(id, nombre);
                     await eliminarTecnico(tec);
