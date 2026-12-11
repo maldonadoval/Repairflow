@@ -511,6 +511,30 @@
         .agenda-picker-button { width:100%; margin-top:6px; }
         .agenda-picker-summary { display:block; min-height:1em; margin-top:5px; color:#64748b; font-size:.68rem; }
         .agenda-slot-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; max-height:260px; overflow:auto; padding:2px; }
+        /* Línea del día de "Asignar cita": espacios libres reales al minuto */
+        .rf-linea-dia { grid-column:1/-1; display:flex; flex-direction:column; gap:5px; }
+        .rf-seg { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; box-sizing:border-box; padding:7px 12px; border-radius:8px; font:inherit; font-size:.78rem; text-align:left; }
+        .rf-seg b { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700; }
+        .rf-seg small { font-size:.7rem; white-space:nowrap; }
+        .rf-seg-libre { border:1px solid #bae6fd; background:#e0f2fe; color:#0369a1; font-weight:600; cursor:pointer; }
+        .rf-seg-libre:hover { background:#d4edfc; border-color:#7dd3fc; }
+        .rf-seg-libre.activo { background:#e0f2fe; border-color:#38bdf8; box-shadow:inset 0 0 0 1px #38bdf8; color:#0369a1; }
+        .rf-seg-libre small { color:#0284c7; font-weight:500; }
+        .rf-seg-cita { background:#f1f5f9; border:1px solid #e2e8f0; border-left:3px solid #94a3b8; color:#475569; }
+        .rf-seg-cita small { color:#94a3b8; }
+        .rf-seg-pasado { background:#f8fafc; border:1px solid #f1f5f9; color:#94a3b8; }
+        /* Línea del día de "Asignar cita": espacios libres reales al minuto */
+        .rf-linea-dia { grid-column:1/-1; display:flex; flex-direction:column; gap:5px; }
+        .rf-seg { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; box-sizing:border-box; padding:7px 12px; border-radius:8px; font:inherit; font-size:.78rem; text-align:left; }
+        .rf-seg b { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700; }
+        .rf-seg small { font-size:.7rem; white-space:nowrap; }
+        .rf-seg-libre { border:1px solid #bae6fd; background:#e0f2fe; color:#0369a1; font-weight:600; cursor:pointer; }
+        .rf-seg-libre:hover { background:#d4edfc; border-color:#7dd3fc; }
+        .rf-seg-libre.activo { background:#e0f2fe; border-color:#38bdf8; box-shadow:inset 0 0 0 1px #38bdf8; color:#0369a1; }
+        .rf-seg-libre small { color:#0284c7; font-weight:500; }
+        .rf-seg-cita { background:#f1f5f9; border:1px solid #e2e8f0; border-left:3px solid #94a3b8; color:#475569; }
+        .rf-seg-cita small { color:#94a3b8; }
+        .rf-seg-pasado { background:#f8fafc; border:1px solid #f1f5f9; color:#94a3b8; }
         .agenda-slot { border:1px solid #bfdbfe; border-radius:7px; background:#eff6ff; color:#1e40af; padding:7px 4px; font-size:.72rem; font-weight:700; cursor:pointer; }
         .agenda-slot:hover, .agenda-slot.selected { background:#2563eb; border-color:#2563eb; color:#fff; }
         .agenda-slot:disabled { background:#f1f5f9; border-color:#e2e8f0; color:#94a3b8; cursor:not-allowed; text-decoration:line-through; }
@@ -1349,12 +1373,17 @@
         .selector-filtros { display: none; }
         .agenda-filtros:not([hidden]) { display: grid; grid-template-columns: minmax(150px, 1.3fr) repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; flex: none; }
         @media (max-width: 900px) { .agenda-filtros:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        .modo-resumen .selector-filtros { display: grid; grid-template-columns: minmax(150px, 1.3fr) repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+        .modo-resumen .selector-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+        /* Buscador a lado del día, mitad y mitad (solo mientras se elige ingeniero) */
+        .selector-buscar-grupo { display: none !important; }
+        .modo-resumen .agenda-picker-dia { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+        .modo-resumen .selector-buscar-grupo { display: block !important; }
+        .selector-buscar-grupo label.selector-filtro-buscar { display: flex !important; align-items: center; gap: 7px; height: 36px; box-sizing: border-box; margin: 0; padding: 0 10px; font-weight: 400; text-transform: none; letter-spacing: 0; }
         .selector-filtros select, .selector-filtro-buscar { height: 34px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; font: inherit; font-size: .78rem; color: #334155; padding: 0 8px; min-width: 0; }
         .selector-filtro-buscar { display: flex; align-items: center; gap: 7px; color: #94a3b8; }
         .selector-filtro-buscar input { border: 0; outline: 0; background: transparent; font: inherit; color: #0f172a; width: 100%; min-width: 0; }
         .selector-filtros select:focus, .selector-filtro-buscar:focus-within { border-color: #93c5fd; outline: 0; box-shadow: 0 0 0 3px rgba(59, 130, 246, .12); }
-        @media (max-width: 900px) { .modo-resumen .selector-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .selector-filtro-buscar { grid-column: 1 / -1; } }
+        @media (max-width: 640px) { .modo-resumen .agenda-picker-dia { grid-template-columns: minmax(0, 1fr) !important; } }
         @media (max-width: 640px) {
             .selector-tec-fila { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
             .selector-tec-fila .selector-tec-ocup { grid-column: 1 / -1; grid-row: 2; }
@@ -1461,9 +1490,13 @@
 .stock-bajo-pager:empty { display: none; }
 .stock-bajo-acciones { display: flex; justify-content: flex-end; gap: 9px; margin-top: 12px; }
 /* Barra de pestañas con los mismos tamaños que el administrador */
-.topnav { gap: 3px !important; min-height: 0 !important; height: 53px; box-sizing: border-box; align-items: center; }
-.topnav .nav-tab-btn { font-size: 11.2px !important; font-weight: 700 !important; padding: 10px 9px !important; gap: 9px !important; }
+.topnav { gap: 3px !important; min-height: 0 !important; height: auto; padding: 0 16px !important; box-sizing: border-box; align-items: center; }
+.topnav .nav-tab-btn { font-size: 12.16px !important; font-weight: 700 !important; padding: 11px 12px !important; gap: 9px !important; }
 .topnav .nav-tab-btn i { font-size: 13.12px !important; }
+@media (max-width: 760px) {
+    .topnav { padding: 0 8px !important; }
+    .topnav .nav-tab-btn { font-size: 11.2px !important; padding: 10px 9px !important; }
+}
 /* Sin verde: botón "Más acciones" en azul, como en el administrador */
 .btn-expand-row { color: #1d4ed8 !important; border-color: #bfdbfe !important; }
 .btn-expand-row:hover { background: #eff6ff !important; }
@@ -2024,7 +2057,7 @@
                     <label class="selector-filtro-buscar"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="agFiltroBuscar" placeholder="Buscar técnico..." autocomplete="off"></label>
                     <select id="agFiltroRol" aria-label="Rol"><option value="">Todos los roles</option><option value="ingeniero">Solo ingenieros</option><option value="tecnico">Solo técnicos</option></select>
                     <select id="agFiltroEstado" aria-label="Ocupación del día"><option value="">Cualquier ocupación (0–100%)</option><option value="espacio">Con espacio (menos de 50%)</option><option value="ocupado">Ocupados (50% o más)</option><option value="lleno">Llenos (90% o más)</option></select>
-                    <select id="agFiltroTurno" aria-label="Turno"><option value="">Todo el día</option><option value="manana">Libre en la mañana</option><option value="tarde">Libre en la tarde</option></select>
+                    <select id="agFiltroTurno" aria-label="Turno"><option value="">Cualquier horario</option><option value="manana">Libre en la mañana</option><option value="tarde">Libre en la tarde</option></select>
                     <select id="agFiltroOrden" aria-label="Ordenar"><option value="libre">Más libres</option><option value="ocupado">Más ocupados</option><option value="citas">Más citas</option><option value="proxima">Próxima cita</option><option value="nombre">Nombre A–Z</option></select>
                 </div>
                 <div id="cuerpoCalendarioTecnicos" class="agenda-timeline" aria-live="polite"></div>
@@ -2159,15 +2192,18 @@
                         <label for="agendaRecepcionFecha">Día</label>
                         <input type="date" id="agendaRecepcionFecha" class="form-control-custom">
                     </div>
+                    <!-- Buscador a lado del día (mitad y mitad); solo mientras se elige ingeniero -->
+                    <div class="form-group-custom selector-buscar-grupo" style="margin:0;">
+                        <label for="selFiltroBuscar">Ingeniero / técnico</label>
+                        <label class="selector-filtro-buscar"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="selFiltroBuscar" placeholder="Buscar ingeniero/técnico..." autocomplete="off"></label>
+                    </div>
                 </div>
                 <div class="selector-filtros" id="selectorFiltrosRecep">
-                    <label class="selector-filtro-buscar"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="selFiltroBuscar" placeholder="Buscar ingeniero..." autocomplete="off"></label>
                     <select id="selFiltroRol" aria-label="Rol"><option value="">Todos los roles</option><option value="ingeniero">Solo ingenieros</option><option value="tecnico">Solo técnicos</option></select>
-                    <select id="selFiltroTurno" aria-label="Turno"><option value="">Todo el día</option><option value="manana">Mañana (9–13)</option><option value="tarde">Tarde (13–19)</option></select>
-                    <select id="selFiltroDur" aria-label="Tiempo que necesitas"><option value="0">Duración</option><option value="30">Necesito 30 min</option><option value="45">Necesito 45 min</option><option value="60">Necesito 1 h</option><option value="90">Necesito 1 h 30</option><option value="120">Necesito 2 h</option><option value="180">Necesito 3 h</option></select>
+                    <select id="selFiltroTurno" aria-label="Turno"><option value="">Cualquier horario</option><option value="manana">Mañana (9–13)</option><option value="tarde">Tarde (13–19)</option></select>
                     <select id="selFiltroOrden" aria-label="Ordenar"><option value="libre">Más libres</option><option value="pronto">Libre más pronto</option><option value="nombre">Nombre A–Z</option></select>
                 </div>
-                <p class="selector-tip-horas" style="font-size:.74rem;color:#64748b;margin:0 0 8px;">Toca un bloque para usarlo como inicio, o escribe la hora exacta abajo. Puedes ajustar el inicio y el fin libremente.</p>
+                <p class="selector-tip-horas" style="font-size:.74rem;color:#64748b;margin:0 0 8px;">Toca un espacio libre (azul) para empezar ahí, o escribe la hora exacta abajo. Puedes ajustar el inicio y el fin libremente.</p>
                 <div id="agendaRecepcionHorarios" class="agenda-slot-grid" aria-live="polite"></div>
                 <div class="agenda-picker-controls agenda-horas-libres" style="margin-bottom:0;">
                     <div class="form-group-custom" style="margin:0;">
@@ -2180,8 +2216,6 @@
                     </div>
                     <div><small id="agendaRecepcionSeleccionTexto" class="agenda-picker-summary">Elige la hora de inicio.</small></div>
                 </div>
-                <div class="rf-dur-fila" id="agendaRecepDuraciones"><span>Duración</span></div>
-                <div class="rf-huecos-fila"><span class="rf-fila-tit">Libre ese día</span><span id="agendaRecepHuecos"></span></div>
                 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
                     <button type="button" class="btn-custom-secondary" id="btnCancelarAgendaRecepcion">Cancelar</button>
                     <button type="button" class="btn-custom-primary" id="btnConfirmarAgendaRecepcion" disabled><i class="fa-solid fa-check"></i> Usar horario</button>
@@ -2420,10 +2454,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="script.js?v=20261210010445"></script>
+    <script src="script.js?v=20261210307000"></script>
     <script src="reportes.js?v=20261210010445"></script>
     <script src="rf-taller.js?v=20261210010445"></script>
-    <script src="recepcion.js?v=20261210010445"></script>
+    <script src="recepcion.js?v=20261210307000"></script>
     <script>
         function cambiarPestanaRecepcion(idPestana) {
             document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));

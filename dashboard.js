@@ -283,7 +283,8 @@ async function cargarPanelGeneralAdmin() {
 
 function poblarFiltrosEstadosAdmin() {
     if (typeof window.poblarSelectEstadosOrden !== 'function') return;
-    window.poblarSelectEstadosOrden(document.getElementById('filtroOrdenesEstatus'));
+    // Etiqueta corta, como los demás filtros (Cliente, Técnico…), para que no se corte
+    window.poblarSelectEstadosOrden(document.getElementById('filtroOrdenesEstatus'), 'Estatus');
     window.poblarSelectEstadosOrden(document.getElementById('repEstatus'));
 }
 
@@ -557,33 +558,8 @@ function renderizarTablaInventario(items) {
 }
 
 function inicializarFiltrosInventario() {
-    const inputBuscar = document.getElementById('buscar-refaccion');
-    const selectCat = document.getElementById('filtro-categoria');
-    const selectProv = document.getElementById('filtro-proveedor');
-
-    function aplicarFiltros() {
-        const texto = inputBuscar ? inputBuscar.value.toLowerCase().trim() : '';
-        const cat = selectCat ? selectCat.value.toLowerCase() : '';
-        const prov = selectProv ? selectProv.value.toLowerCase() : '';
-
-        const filtrados = cacheRefacciones.filter(item => {
-            const coincideTexto = (item.nombre || '').toLowerCase().includes(texto) || 
-                                  (item.sku || '').toLowerCase().includes(texto) ||
-                                  (item.compatibilidad || '').toLowerCase().includes(texto);
-            const catRaw = (item.categoria || '').toLowerCase();
-            const catLegible = obtenerNombreCategoriaLegible(item.categoria).toLowerCase();
-            const coincideCat = cat === '' || catRaw.includes(cat) || catLegible.includes(cat);
-            const coincideProv = prov === '' || (item.proveedor || '').toLowerCase().includes(prov);
-
-            return coincideTexto && coincideCat && coincideProv;
-        });
-
-        renderizarTablaInventario(filtrados);
-    }
-
-    if (inputBuscar) inputBuscar.addEventListener('input', aplicarFiltros);
-    if (selectCat) selectCat.addEventListener('change', aplicarFiltros);
-    if (selectProv) selectProv.addEventListener('change', aplicarFiltros);
+    // Los filtros de Stock los maneja dashboard-extra.js (filtrosInventarioActuales):
+    // SKU que empieza con, equipo, categoría, proveedor, estado y fecha de alta.
 }
 
 // --- REGISTRO Y EDICIÓN DE REFACCIONES ---
@@ -1159,25 +1135,13 @@ function fechaLocalISOAdmin(fecha) {
 }
 
 function obtenerRangoFinanzasAdmin() {
-    const hoy = new Date();
-    const periodo = document.getElementById('finPeriodo')?.value || 'semana';
-    let desde = '';
-    let hasta = '';
-    const iso = d => fechaLocalISOAdmin(d);
-    if (periodo === 'hoy') {
-        desde = hasta = iso(hoy);
-    } else if (periodo === 'semana') {
-        desde = iso(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6, 12)); hasta = iso(hoy);
-    } else if (periodo === 'dias30') {
-        desde = iso(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 29, 12)); hasta = iso(hoy);
-    } else if (periodo === 'mes') {
-        desde = iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1, 12)); hasta = iso(hoy);
-    } else if (periodo === 'mes_anterior') {
-        desde = iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1, 12)); hasta = iso(new Date(hoy.getFullYear(), hoy.getMonth(), 0, 12));
-    } else if (periodo === 'anio') {
-        desde = iso(new Date(hoy.getFullYear(), 0, 1, 12)); hasta = iso(hoy);
-    }
-    const etiqueta = desde && hasta ? `${desde} a ${hasta}` : 'Histórico completo';
+    // Misma lógica de fechas que la tabla de órdenes del Resumen
+    const periodo = document.getElementById('finPeriodo')?.value || PERIODO_ORDENES_DEFAULT;
+    const limites = rangoFechasPeriodoAdmin(periodo, rangoFiltroFechaAdmin('finPeriodo'));
+    // Un rango abierto ("desde" o "hasta" solo) usa límites extremos: se dejan vacíos para el reporte
+    const desde = limites && limites.desde !== '0000-01-01' ? limites.desde : '';
+    const hasta = limites && limites.hasta !== '9999-12-31' ? limites.hasta : '';
+    const etiqueta = desde && hasta ? `${desde} a ${hasta}` : desde ? `Desde ${desde}` : hasta ? `Hasta ${hasta}` : 'Histórico completo';
     return { desde, hasta, etiqueta, periodo };
 }
 
@@ -1191,8 +1155,8 @@ function filtrarOrdenesFinanzasAdmin(ordenes = cacheOrdenes) {
     const rango = obtenerRangoFinanzasAdmin();
     const metodo = document.getElementById('finMetodo')?.value || '';
     const tipo = document.getElementById('finTipo')?.value || '';
-    const tecnico = normalizarAdmin(document.getElementById('finTecnico')?.value || '');
-    const texto = normalizarAdmin(document.getElementById('finBuscar')?.value || '');
+    // Folio (empieza con), cliente, equipo y técnico: misma lógica que el Resumen
+    const f = leerFiltrosTablaAdmin({ folio: 'finFolio', cliente: 'finCliente', dispositivo: 'finEquipo', tecnico: 'finTecnico' });
     const filtradas = ordenes.filter(orden => {
         const fecha = String(orden.fecha || orden.created_at || '').slice(0, 10);
         if (rango.desde && (!fecha || fecha < rango.desde)) return false;
@@ -1200,20 +1164,19 @@ function filtrarOrdenesFinanzasAdmin(ordenes = cacheOrdenes) {
         if (metodo && !normalizarAdmin(orden.metodo_pago || 'efectivo').includes(metodo)) return false;
         if (tipo === 'anticipo' && esOrdenFinalizada(orden)) return false;
         if (tipo === 'liquidado' && !esOrdenFinalizada(orden)) return false;
-        if (tecnico && normalizarAdmin(orden.tecnico || '') !== tecnico) return false;
-        if (texto && !normalizarAdmin(`${orden.folio} ${orden.cliente_nombre}`).includes(texto)) return false;
-        return true;
+        return coincideFiltrosTablaAdmin(orden, f);
     });
     return { lista: filtradas, rango };
 }
 
 function textoFiltrosFinanzasAdmin() {
     const txt = id => { const el = document.getElementById(id); return el && el.value ? (el.selectedOptions?.[0]?.textContent || el.value).trim() : ''; };
-    const partes = [txt('finPeriodo') || 'Últimos 7 días', txt('finMetodo') || 'Todos los métodos'];
+    const partes = [txt('finPeriodo') || 'Esta semana', txt('finMetodo') || 'Todos los métodos'];
     if (txt('finTipo')) partes.push(txt('finTipo'));
-    if (txt('finTecnico')) partes.push(txt('finTecnico'));
-    const busca = document.getElementById('finBuscar')?.value.trim();
-    if (busca) partes.push(`"${busca}"`);
+    if (txt('finTecnico')) partes.push(`Técnico "${txt('finTecnico')}"`);
+    if (txt('finFolio')) partes.push(`Folio "${txt('finFolio')}…"`);
+    if (txt('finCliente')) partes.push(`Cliente "${txt('finCliente')}"`);
+    if (txt('finEquipo')) partes.push(`"${txt('finEquipo')}"`);
     return partes.join(' · ');
 }
 
@@ -1257,13 +1220,6 @@ async function cargarFinanzasDinamicas() {
 
 // Recalcula tarjetas, tabla y leyenda con los filtros actuales sin volver a consultar la base
 function refrescarFinanzasLocalAdmin() {
-    const selTec = document.getElementById('finTecnico');
-    if (selTec) {
-        const actual = selTec.value;
-        const nombres = [...new Set(cacheOrdenes.map(o => o.tecnico).filter(t => t && normalizarAdmin(t) !== 'sin asignar'))].sort((a, b) => a.localeCompare(b, 'es'));
-        selTec.innerHTML = '<option value="">Todos los técnicos</option>' + nombres.map(n => `<option value="${escaparHTMLFinanzasAdmin(n)}">${escaparHTMLFinanzasAdmin(n)}</option>`).join('');
-        if (nombres.includes(actual)) selTec.value = actual;
-    }
     const { lista: ordenesFiltradas, rango } = filtrarOrdenesFinanzasAdmin(cacheOrdenes);
     const { efectivo, digital, total, ordenesConIngreso } = calcularTotalesFinanzasAdmin(ordenesFiltradas);
     const fmt = v => `$${v.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -1404,8 +1360,10 @@ async function specReporteFinancieroAdmin() {
             ['Periodo', window.RFReporte ? window.RFReporte.textoFiltro('finPeriodo') : rango.etiqueta],
             ['Método de pago', window.RFReporte ? window.RFReporte.textoFiltro('finMetodo') : 'Todos'],
             ['Tipo de cobro', window.RFReporte ? window.RFReporte.textoFiltro('finTipo') : 'Todos'],
-            ['Técnico', document.getElementById('finTecnico')?.value || 'Todos los técnicos'],
-            ['Búsqueda', document.getElementById('finBuscar')?.value.trim() || 'Sin búsqueda'],
+            ['Técnico', document.getElementById('finTecnico')?.value.trim() || 'Todos los técnicos'],
+            ...[['Folio (empieza con)', 'finFolio'], ['Cliente', 'finCliente'], ['Equipo', 'finEquipo']]
+                .map(([etq, id]) => [etq, document.getElementById(id)?.value.trim() || ''])
+                .filter(([, v]) => v),
             ['Desde', rango.desde ? new Date(`${rango.desde}T12:00:00`).toLocaleDateString('es-MX') : 'Inicio'],
             ['Hasta', rango.hasta ? new Date(`${rango.hasta}T12:00:00`).toLocaleDateString('es-MX') : 'Hoy']
         ],
@@ -1435,7 +1393,7 @@ async function specReporteFinancieroAdmin() {
 
 // Reporte general del Resumen: mismo formato formal que Finanzas (reportes.js)
 function specReporteGeneralAdmin() {
-    const periodo = document.getElementById('filtroOrdenesPeriodo')?.value || 'semana';
+    const periodo = document.getElementById('filtroOrdenesPeriodo')?.value || PERIODO_ORDENES_DEFAULT;
     // El reporte usa exactamente los filtros de la tabla de órdenes del Resumen
     const tecnicoFiltro = '';
     const tecnicoTexto = document.getElementById('filtroOrdenesTecnico')?.value || 'Todos los técnicos';
@@ -1446,8 +1404,10 @@ function specReporteGeneralAdmin() {
     const cotizado = ordenes.reduce((s, o) => s + (Number(o.costo) || 0), 0);
     const valorFiltro = id => document.getElementById(id)?.value?.trim() || '';
     const filtros = [['Periodo', periodoTexto], ['Técnico', tecnicoTexto]];
-    if (valorFiltro('filtroOrdenesFolio')) filtros.push(['Folio', valorFiltro('filtroOrdenesFolio')]);
-    if (valorFiltro('filtroOrdenesDispositivo')) filtros.push(['Dispositivo', valorFiltro('filtroOrdenesDispositivo')]);
+    if (valorFiltro('filtroOrdenesFolio')) filtros.push(['Folio (empieza con)', valorFiltro('filtroOrdenesFolio')]);
+    if (valorFiltro('filtroOrdenesCliente')) filtros.push(['Cliente', valorFiltro('filtroOrdenesCliente')]);
+    if (valorFiltro('filtroOrdenesDispositivo')) filtros.push(['Equipo', valorFiltro('filtroOrdenesDispositivo')]);
+    if (textoCostoFiltroAdmin()) filtros.push(['Costo', textoCostoFiltroAdmin()]);
     if (valorFiltro('filtroOrdenesEstatus')) filtros.push(['Estatus', window.RFReporte ? window.RFReporte.textoFiltro('filtroOrdenesEstatus') : valorFiltro('filtroOrdenesEstatus')]);
     // Si el reporte es de un solo técnico no hacen falta las pestañas por técnico ni de personal
     const unTecnicoElegido = Boolean(tecnicoFiltro || valorFiltro('filtroOrdenesTecnico'));
@@ -1517,12 +1477,22 @@ async function exportarFinanzasExcelAdmin() {
 
 function inicializarFiltrosFinanzasAdmin() {
     const recalcular = () => { window.repairflowResetPagina?.('admin-financial-movements'); refrescarFinanzasLocalAdmin(); };
-    ['finPeriodo', 'finMetodo', 'finTipo', 'finTecnico'].forEach(id => document.getElementById(id)?.addEventListener('change', recalcular));
-    document.getElementById('finBuscar')?.addEventListener('input', recalcular);
+    ['finMetodo', 'finTipo'].forEach(id => document.getElementById(id)?.addEventListener('change', recalcular));
+    // Folio, cliente, equipo y técnico: igual que en el Resumen (los tres últimos con lista y búsqueda)
+    if (window.RFCombo) {
+        window.RFCombo.attach(document.getElementById('finCliente'), opcionesClientesOrdenesAdmin);
+        window.RFCombo.attach(document.getElementById('finEquipo'), opcionesEquiposOrdenesAdmin);
+        window.RFCombo.attach(document.getElementById('finTecnico'), opcionesTecnicosOrdenesAdmin);
+    }
+    ['finFolio', 'finCliente', 'finEquipo', 'finTecnico'].forEach(id => document.getElementById(id)?.addEventListener('input', recalcular));
+    const popFecha = document.getElementById('popFechaFin');
+    inicializarFiltroFechaAdmin(popFecha, recalcular);
     document.getElementById('btnLimpiarFiltrosFinanzas')?.addEventListener('click', () => {
-        const periodo = document.getElementById('finPeriodo');
-        if (periodo) periodo.value = 'semana';
-        ['finMetodo', 'finTipo', 'finTecnico', 'finBuscar'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        ['finMetodo', 'finTipo', 'finFolio', 'finCliente', 'finEquipo', 'finTecnico'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { el.value = ''; el.rfComboSync?.(); }
+        });
+        limpiarFiltroFechaAdmin(popFecha);
         recalcular();
     });
     document.getElementById('btnReporteFinanciero')?.addEventListener('click', imprimirReporteFinancieroAdmin);
@@ -1612,14 +1582,39 @@ async function cargarBitacoraActividades() {
     return cacheActividades;
 }
 
-function filtrarPorPeriodo(lista, campoFecha, periodo) {
-    if (periodo === 'todo') return lista;
+function filtrarPorPeriodo(lista, campoFecha, periodo, rango) {
+    const limites = rangoFechasPeriodoAdmin(periodo, rango);
+    if (!limites) return lista;
+    const { desde, hasta } = limites;
+    return lista.filter(item => {
+        const raw = item[campoFecha];
+        if (!raw) return false;
+        const fechaISO = String(raw).slice(0, 10);
+        return fechaISO >= desde && fechaISO <= hasta;
+    });
+}
+
+// Fechas límite (AAAA-MM-DD) de un periodo; null = sin filtro de fecha (todo el historial)
+function rangoFechasPeriodoAdmin(periodo, rango) {
+    if (periodo === 'todo') return null;
     const ahora = new Date();
     const hoyStr = fechaLocalISOAdmin(ahora);
     let desde = '';
     let hasta = hoyStr;
-    if (periodo === 'hoy') {
+    if (periodo === 'rango') {
+        desde = rango?.desde || '0000-01-01';
+        hasta = rango?.hasta || '9999-12-31';
+    } else if (periodo === 'hoy') {
         desde = hoyStr;
+    } else if (periodo === 'ayer') {
+        desde = hasta = fechaLocalISOAdmin(new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - 1, 12));
+    } else if (periodo === 'semana_actual') {
+        // Semana de lunes a hoy
+        const dia = (ahora.getDay() + 6) % 7;
+        desde = fechaLocalISOAdmin(new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - dia, 12));
+    } else if (periodo === 'mes_pasado') {
+        desde = fechaLocalISOAdmin(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1, 12));
+        hasta = fechaLocalISOAdmin(new Date(ahora.getFullYear(), ahora.getMonth(), 0, 12));
     } else if (periodo === 'semana') {
         const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - 6, 12);
         desde = fechaLocalISOAdmin(inicio);
@@ -1630,15 +1625,9 @@ function filtrarPorPeriodo(lista, campoFecha, periodo) {
     } else if (periodo === 'anio') {
         desde = fechaLocalISOAdmin(new Date(ahora.getFullYear(), 0, 1, 12));
     } else {
-        return lista;
+        return null;
     }
-
-    return lista.filter(item => {
-        const raw = item[campoFecha];
-        if (!raw) return false;
-        const fechaISO = String(raw).slice(0, 10);
-        return fechaISO >= desde && fechaISO <= hasta;
-    });
+    return { desde, hasta };
 }
 
 async function abrirModalReporteEjecutivo(tecnicoInicial = '', mostrarModal = true) {
@@ -2394,67 +2383,230 @@ function normalizarAdmin(texto) {
         .trim();
 }
 
-function filtrarOrdenesPorFiltrosTablaAdmin(ordenes) {
-    const folio = normalizarAdmin(document.getElementById('filtroOrdenesFolio')?.value || '');
-    const dispositivo = normalizarAdmin(document.getElementById('filtroOrdenesDispositivo')?.value || '');
-    const tecnico = normalizarAdmin(document.getElementById('filtroOrdenesTecnico')?.value || '');
-    const estatus = normalizarAdmin(document.getElementById('filtroOrdenesEstatus')?.value || '');
-    return ordenes.filter(orden => {
-        if (folio && !normalizarAdmin(orden.folio).includes(folio)) return false;
-        if (dispositivo && !normalizarAdmin(`${orden.equipo || ''} ${orden.tipo_dispositivo || ''}`).includes(dispositivo)) return false;
-        if (tecnico && !normalizarAdmin(orden.tecnico || '').includes(tecnico)) return false;
-        if (estatus) {
-            const estado = normalizarAdmin(orden.estatus || 'recibido');
-            if (estado !== estatus) {
-                const grupoSeleccionado = window.repairflowGrupoEstado?.(estatus);
-                const grupoOrden = window.repairflowGrupoEstado?.(orden.estatus);
-                if (!grupoSeleccionado || grupoSeleccionado !== grupoOrden) return false;
-            }
+// Valores actuales de la barra de filtros del Resumen (sin la fecha)
+// ids: permite reutilizar la misma lógica con otros campos (p. ej. Finanzas); lo que no se pase no filtra
+function leerFiltrosTablaAdmin(ids) {
+    const campos = ids || {
+        folio: 'filtroOrdenesFolio', cliente: 'filtroOrdenesCliente', dispositivo: 'filtroOrdenesDispositivo',
+        tecnico: 'filtroOrdenesTecnico', estatus: 'filtroOrdenesEstatus', costoMin: 'filtroOrdenesCostoMin', costoMax: 'filtroOrdenesCostoMax'
+    };
+    const val = clave => (campos[clave] && document.getElementById(campos[clave])?.value) || '';
+    const num = clave => { const v = val(clave).trim(); return v === '' || isNaN(Number(v)) ? null : Number(v); };
+    return {
+        // El folio se compara sin "#" ni espacios y solo por el INICIO
+        folio: normalizarAdmin(val('folio')).replace(/^#/, '').replace(/\s+/g, ''),
+        cliente: normalizarAdmin(val('cliente')),
+        dispositivo: normalizarAdmin(val('dispositivo')),
+        tecnico: normalizarAdmin(val('tecnico')),
+        estatus: normalizarAdmin(val('estatus')),
+        costoMin: num('costoMin'),
+        costoMax: num('costoMax')
+    };
+}
+
+function coincideFiltrosTablaAdmin(orden, f) {
+    if (f.folio && !normalizarAdmin(orden.folio).replace(/^#/, '').startsWith(f.folio)) return false;
+    if (f.cliente && !normalizarAdmin(orden.cliente_nombre).includes(f.cliente)) return false;
+    if (f.dispositivo && !normalizarAdmin(`${orden.equipo || ''} ${orden.tipo_dispositivo || ''}`).includes(f.dispositivo)) return false;
+    if (f.tecnico && !normalizarAdmin(orden.tecnico || 'Sin asignar').includes(f.tecnico)) return false;
+    const costo = Number(orden.costo) || 0;
+    if (f.costoMin !== null && costo < f.costoMin) return false;
+    if (f.costoMax !== null && costo > f.costoMax) return false;
+    if (f.estatus) {
+        const estado = normalizarAdmin(orden.estatus || 'recibido');
+        if (estado !== f.estatus) {
+            const grupoFiltro = window.repairflowGrupoEstado?.(f.estatus);
+            const grupoOrden = window.repairflowGrupoEstado?.(orden.estatus);
+            if (!grupoFiltro || !['cancelado', 'resguardo'].includes(grupoFiltro) || grupoFiltro !== grupoOrden) return false;
         }
-        return true;
+    }
+    return true;
+}
+
+function filtrarOrdenesPorFiltrosTablaAdmin(ordenes) {
+    const f = leerFiltrosTablaAdmin();
+    return ordenes.filter(orden => coincideFiltrosTablaAdmin(orden, f));
+}
+
+// Listas de los desplegables con búsqueda (cliente, equipo, técnico)
+function opcionesTecnicosOrdenesAdmin() {
+    return [
+        ...cacheTecnicos.map(t => t.nombre).filter(Boolean),
+        ...cacheOrdenes.map(o => o.tecnico).filter(t => t && normalizarAdmin(t) !== 'sin asignar'),
+        'Sin asignar'
+    ];
+}
+function opcionesClientesOrdenesAdmin() {
+    const conteo = new Map();
+    cacheOrdenes.forEach(o => {
+        const n = String(o.cliente_nombre || '').trim();
+        if (n) conteo.set(n, (conteo.get(n) || 0) + 1);
     });
+    return [...conteo].map(([valor, n]) => ({ valor, detalle: `${n} orden${n === 1 ? '' : 'es'}` }));
+}
+function opcionesEquiposOrdenesAdmin() {
+    const tipos = new Map();
+    cacheOrdenes.forEach(o => {
+        const modelo = String(o.equipo || '').trim();
+        if (modelo && !tipos.has(modelo)) tipos.set(modelo, String(o.tipo_dispositivo || '').trim());
+    });
+    return [...tipos].map(([valor, detalle]) => ({ valor, detalle }));
 }
 
 function poblarFiltroTecnicosOrdenesAdmin() {
-    const select = document.getElementById('filtroOrdenesTecnico');
-    if (!select) return;
-
-    const actual = select.value;
-    const nombres = new Set([
-        ...cacheTecnicos.map(t => t.nombre).filter(Boolean),
-        ...cacheOrdenes.map(o => o.tecnico).filter(t => t && normalizarAdmin(t) !== 'sin asignar')
-    ]);
-    select.innerHTML = '<option value="">Todos los técnicos</option>' +
-        [...nombres].sort((a, b) => a.localeCompare(b, 'es')).map(nombre =>
-            `<option value="${String(nombre).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}">${String(nombre).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</option>`
-        ).join('');
-    if (actual && [...nombres].includes(actual)) select.value = actual;
+    // Ahora el técnico es un desplegable con búsqueda: sus opciones se leen al abrirlo
+    if (!window.RFCombo) return;
+    window.RFCombo.attach(document.getElementById('filtroOrdenesTecnico'), opcionesTecnicosOrdenesAdmin);
+    window.RFCombo.attach(document.getElementById('filtroOrdenesCliente'), opcionesClientesOrdenesAdmin);
+    window.RFCombo.attach(document.getElementById('filtroOrdenesDispositivo'), opcionesEquiposOrdenesAdmin);
 }
 
 function obtenerOrdenesFiltradasPanelAdmin() {
-    const folio = normalizarAdmin(document.getElementById('filtroOrdenesFolio')?.value || '');
-    const dispositivo = normalizarAdmin(document.getElementById('filtroOrdenesDispositivo')?.value || '');
-    const tecnico = normalizarAdmin(document.getElementById('filtroOrdenesTecnico')?.value || '');
-    const estatus = normalizarAdmin(document.getElementById('filtroOrdenesEstatus')?.value || '');
+    const periodo = document.getElementById('filtroOrdenesPeriodo')?.value || PERIODO_ORDENES_DEFAULT;
+    const enPeriodo = new Set(filtrarPorPeriodo(cacheOrdenes.map(o => ({ o, f: o.fecha || o.created_at })), 'f', periodo, rangoFiltroFechaAdmin('filtroOrdenesPeriodo')).map(x => x.o));
+    const f = leerFiltrosTablaAdmin();
+    return cacheOrdenes.filter(orden => enPeriodo.has(orden) && coincideFiltrosTablaAdmin(orden, f));
+}
 
-    const periodo = document.getElementById('filtroOrdenesPeriodo')?.value || 'semana';
-    const enPeriodo = new Set(filtrarPorPeriodo(cacheOrdenes.map(o => ({ o, f: o.fecha || o.created_at })), 'f', periodo).map(x => x.o));
-    return cacheOrdenes.filter(orden => {
-        if (!enPeriodo.has(orden)) return false;
-        const estado = normalizarAdmin(orden.estatus || 'recibido');
-        const coincideFolio = !folio || normalizarAdmin(orden.folio).includes(folio);
-        const coincideDispositivo = !dispositivo || normalizarAdmin(`${orden.equipo} ${orden.tipo_dispositivo}`).includes(dispositivo);
-        const coincideTecnico = !tecnico || normalizarAdmin(orden.tecnico).includes(tecnico);
-        let coincideEstatus = !estatus;
-        if (estatus) {
-            coincideEstatus = estado === estatus;
-            const grupoFiltro = window.repairflowGrupoEstado?.(estatus);
-            const grupoOrden = window.repairflowGrupoEstado?.(orden.estatus);
-            if (!coincideEstatus && grupoFiltro && ['cancelado', 'resguardo'].includes(grupoFiltro)) {
-                coincideEstatus = grupoFiltro === grupoOrden;
-            }
-        }
-        return coincideFolio && coincideDispositivo && coincideTecnico && coincideEstatus;
+// ---- Fecha y costo (paneles desplegables) ----
+// Fecha por defecto de la tabla de órdenes del Resumen y de Finanzas (también al usar "Limpiar fecha")
+var PERIODO_ORDENES_DEFAULT = 'semana_actual';
+const fmtFechaCortaAdmin = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const fmtMonedaFiltroAdmin = n => `$${Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`;
+
+function textoCostoFiltroAdmin() {
+    const { costoMin: min, costoMax: max } = leerFiltrosTablaAdmin();
+    if (min === null && max === null) return '';
+    if (min === 0 && max === 0) return '$0 (sin costo)';
+    if (min === null) return max === 499.99 ? 'Menor a $500' : `Hasta ${fmtMonedaFiltroAdmin(max)}`;
+    if (max === null) return min === 1500.01 ? 'Más de $1,500' : `Desde ${fmtMonedaFiltroAdmin(min)}`;
+    return `${fmtMonedaFiltroAdmin(min)} – ${fmtMonedaFiltroAdmin(max)}`;
+}
+
+// Rango personalizado guardado en el <select> oculto de cada panel de fecha
+function rangoFiltroFechaAdmin(selectId) {
+    return document.getElementById(selectId)?.rfRango || { desde: '', hasta: '' };
+}
+
+// Pone etiqueta, chip activo y resaltado de un panel de fecha (.rf-pop-fecha)
+function actualizarFiltroFechaAdmin(pop) {
+    if (!pop) return;
+    const sel = pop.querySelector('select.rf-pop-periodo');
+    const porDefecto = pop.dataset.porDefecto || PERIODO_ORDENES_DEFAULT;
+    const periodo = sel?.value || porDefecto;
+    const optRango = sel?.querySelector('option[value="rango"]');
+    if (optRango) {
+        const { desde, hasta } = sel.rfRango || {};
+        optRango.textContent = desde && hasta ? `${fmtFechaCortaAdmin(desde)} – ${fmtFechaCortaAdmin(hasta)}`
+            : desde ? `Desde ${fmtFechaCortaAdmin(desde)}` : hasta ? `Hasta ${fmtFechaCortaAdmin(hasta)}` : 'Rango personalizado';
+    }
+    const lbl = pop.querySelector('.rf-pop-label');
+    if (lbl) lbl.textContent = sel?.selectedOptions[0]?.textContent || 'Esta semana';
+    pop.querySelectorAll('[data-periodo]').forEach(b => b.classList.toggle('activo', b.dataset.periodo === periodo));
+    pop.querySelector('.rf-pop-btn')?.classList.toggle('con-valor', periodo !== porDefecto);
+}
+
+// Regresa un panel de fecha a su valor por defecto (sin disparar el refresco)
+function limpiarFiltroFechaAdmin(pop) {
+    if (!pop) return;
+    const sel = pop.querySelector('select.rf-pop-periodo');
+    if (sel) { sel.value = pop.dataset.porDefecto || PERIODO_ORDENES_DEFAULT; sel.rfRango = { desde: '', hasta: '' }; }
+    pop.querySelectorAll('input[data-rango]').forEach(i => { i.value = ''; });
+    actualizarFiltroFechaAdmin(pop);
+}
+
+// Abrir / cerrar paneles: uno a la vez, se cierran al hacer clic fuera o con Esc
+function cerrarPopsAdmin(excepto) {
+    document.querySelectorAll('.rf-pop.abierto').forEach(p => {
+        if (p === excepto) return;
+        p.querySelector('.rf-pop-panel').hidden = true;
+        p.querySelector('.rf-pop-btn').setAttribute('aria-expanded', 'false');
+        p.classList.remove('abierto');
+    });
+}
+function prepararPopAdmin(pop) {
+    if (!pop || pop.dataset.rfPopListo) return;
+    pop.dataset.rfPopListo = '1';
+    const btn = pop.querySelector('.rf-pop-btn');
+    const panel = pop.querySelector('.rf-pop-panel');
+    btn.addEventListener('click', () => {
+        const abrir = panel.hidden;
+        cerrarPopsAdmin(pop);
+        panel.hidden = !abrir;
+        pop.classList.toggle('abierto', abrir);
+        btn.setAttribute('aria-expanded', String(abrir));
+    });
+    if (!window.rfPopsGlobalAdmin) {
+        window.rfPopsGlobalAdmin = true;
+        document.addEventListener('mousedown', e => { if (!e.target.closest?.('.rf-pop')) cerrarPopsAdmin(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarPopsAdmin(); });
+    }
+}
+
+// Panel de fecha: atajos, rango personalizado y "Limpiar fecha" (regresa al valor por defecto)
+function inicializarFiltroFechaAdmin(pop, refrescar) {
+    if (!pop) return;
+    prepararPopAdmin(pop);
+    const sel = pop.querySelector('select.rf-pop-periodo');
+    const desde = pop.querySelector('input[data-rango="desde"]');
+    const hasta = pop.querySelector('input[data-rango="hasta"]');
+    if (sel && !sel.rfRango) sel.rfRango = { desde: '', hasta: '' };
+    const listo = () => { cerrarPopsAdmin(); actualizarFiltroFechaAdmin(pop); refrescar(); };
+    pop.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('click', () => {
+        if (sel) { sel.value = b.dataset.periodo; sel.rfRango = { desde: '', hasta: '' }; }
+        if (desde) desde.value = '';
+        if (hasta) hasta.value = '';
+        listo();
+    }));
+    pop.querySelector('.rf-pop-limpiar-fecha')?.addEventListener('click', () => { limpiarFiltroFechaAdmin(pop); listo(); });
+    const aplicar = pop.querySelector('.rf-pop-apply');
+    aplicar?.addEventListener('click', () => {
+        let d = desde?.value || '', h = hasta?.value || '';
+        if (!d && !h) { desde?.focus(); return; }
+        if (d && h && d > h) [d, h] = [h, d];
+        if (desde) desde.value = d;
+        if (hasta) hasta.value = h;
+        if (sel) { sel.rfRango = { desde: d, hasta: h }; sel.value = 'rango'; }
+        listo();
+    });
+    [desde, hasta].forEach(inp => inp?.addEventListener('keydown', e => { if (e.key === 'Enter') aplicar?.click(); }));
+    actualizarFiltroFechaAdmin(pop);
+}
+
+function actualizarEtiquetasPopsOrdenesAdmin() {
+    actualizarFiltroFechaAdmin(document.getElementById('popFechaOrdenes'));
+    const costo = textoCostoFiltroAdmin();
+    const lblC = document.getElementById('lblCostoOrdenes');
+    if (lblC) lblC.textContent = costo || 'Cualquier costo';
+    const min = document.getElementById('filtroOrdenesCostoMin')?.value ?? '';
+    const max = document.getElementById('filtroOrdenesCostoMax')?.value ?? '';
+    document.querySelectorAll('#popCostoOrdenes [data-min]').forEach(b => {
+        b.classList.toggle('activo', b.dataset.min === min && b.dataset.max === max && (min !== '' || max !== ''));
+    });
+    document.querySelector('#popCostoOrdenes .rf-pop-btn')?.classList.toggle('con-valor', Boolean(costo));
+}
+
+function inicializarPopsOrdenesAdmin(refrescar) {
+    inicializarFiltroFechaAdmin(document.getElementById('popFechaOrdenes'), refrescar);
+
+    // Costo
+    const popCosto = document.getElementById('popCostoOrdenes');
+    prepararPopAdmin(popCosto);
+    const cMin = document.getElementById('filtroOrdenesCostoMin');
+    const cMax = document.getElementById('filtroOrdenesCostoMax');
+    popCosto?.querySelectorAll('[data-min]').forEach(b => b.addEventListener('click', () => {
+        const yaActivo = b.classList.contains('activo');
+        if (cMin) cMin.value = yaActivo ? '' : b.dataset.min;
+        if (cMax) cMax.value = yaActivo ? '' : b.dataset.max;
+        refrescar();
+    }));
+    let t;
+    [cMin, cMax].forEach(inp => inp?.addEventListener('input', () => { clearTimeout(t); t = setTimeout(refrescar, 250); }));
+    popCosto?.querySelector('[data-costo-limpiar]')?.addEventListener('click', () => {
+        if (cMin) cMin.value = '';
+        if (cMax) cMax.value = '';
+        cerrarPopsAdmin();
+        refrescar();
     });
 }
 
@@ -2512,8 +2664,10 @@ function textoFiltrosResumenAdmin() {
     };
     const partes = [txt('filtroOrdenesPeriodo') || 'Últimos 7 días', txt('filtroOrdenesTecnico') || 'Todos los técnicos'];
     if (txt('filtroOrdenesEstatus')) partes.push(txt('filtroOrdenesEstatus'));
-    if (txt('filtroOrdenesFolio')) partes.push(`Folio ${txt('filtroOrdenesFolio')}`);
+    if (txt('filtroOrdenesFolio')) partes.push(`Folio ${txt('filtroOrdenesFolio')}…`);
+    if (txt('filtroOrdenesCliente')) partes.push(`Cliente ${txt('filtroOrdenesCliente')}`);
     if (txt('filtroOrdenesDispositivo')) partes.push(txt('filtroOrdenesDispositivo'));
+    if (textoCostoFiltroAdmin()) partes.push(`Costo ${textoCostoFiltroAdmin()}`);
     return partes.join(' · ');
 }
 
@@ -2521,7 +2675,7 @@ let stockResumenSolicitado = false;
 function actualizarTarjetasResumenAdmin(filtradas) {
     const poner = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     const periodoSel = document.getElementById('filtroOrdenesPeriodo');
-    const etiquetaCorta = ({ hoy: 'Hoy', semana: '7 días', dias30: '30 días', mes: 'Este mes', todo: 'Todo' })[periodoSel?.value || 'semana'];
+    const etiquetaCorta = ({ hoy: 'Hoy', ayer: 'Ayer', semana: '7 días', semana_actual: 'Esta semana', dias30: '30 días', mes: 'Este mes', mes_pasado: 'Mes pasado', rango: 'Rango', todo: 'Todo' })[periodoSel?.value || PERIODO_ORDENES_DEFAULT];
     const cobrado = filtradas.reduce((s, o) => s + (esOrdenFinalizada(o) ? Math.max(Number(o.costo) || 0, Number(o.anticipo) || 0) : (Number(o.anticipo) || 0)), 0);
     poner('resIngresosPeriodo', etiquetaCorta);
     poner('resIngresos', `$${cobrado.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
@@ -2550,23 +2704,27 @@ function inicializarFiltrosOrdenesAdmin() {
     document.getElementById('resStockCard')?.addEventListener('click', () => {
         document.querySelector('.nav-item[data-tab="tab-inventario"]')?.click();
     });
-    ['filtroOrdenesFolio', 'filtroOrdenesDispositivo', 'filtroOrdenesPeriodo', 'filtroOrdenesTecnico', 'filtroOrdenesEstatus'].forEach(id => {
-        const control = document.getElementById(id);
-        if (!control) return;
-        control.addEventListener(['filtroOrdenesFolio', 'filtroOrdenesDispositivo'].includes(id) ? 'input' : 'change', () => {
-            window.repairflowResetPagina('admin-orders');
-            renderizarOrdenesPanelAdmin();
-        });
-    });
-    document.getElementById('btnLimpiarFiltrosOrdenes')?.addEventListener('click', () => {
-        ['filtroOrdenesFolio', 'filtroOrdenesDispositivo', 'filtroOrdenesTecnico', 'filtroOrdenesEstatus'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.value = '';
-        });
-        const per = document.getElementById('filtroOrdenesPeriodo'); if (per) per.value = 'semana';
+    const refrescar = () => {
+        actualizarEtiquetasPopsOrdenesAdmin();
         window.repairflowResetPagina('admin-orders');
         renderizarOrdenesPanelAdmin();
+    };
+    poblarFiltroTecnicosOrdenesAdmin();
+    ['filtroOrdenesFolio', 'filtroOrdenesCliente', 'filtroOrdenesDispositivo', 'filtroOrdenesTecnico'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', refrescar);
     });
+    document.getElementById('filtroOrdenesEstatus')?.addEventListener('change', refrescar);
+    inicializarPopsOrdenesAdmin(refrescar);
+    document.getElementById('btnLimpiarFiltrosOrdenes')?.addEventListener('click', () => {
+        ['filtroOrdenesFolio', 'filtroOrdenesCliente', 'filtroOrdenesDispositivo', 'filtroOrdenesTecnico', 'filtroOrdenesEstatus',
+            'filtroOrdenesCostoMin', 'filtroOrdenesCostoMax'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { el.value = ''; el.rfComboSync?.(); }
+        });
+        limpiarFiltroFechaAdmin(document.getElementById('popFechaOrdenes'));
+        refrescar();
+    });
+    actualizarEtiquetasPopsOrdenesAdmin();
 }
 
 async function cancelarOrdenAdmin(folio) {

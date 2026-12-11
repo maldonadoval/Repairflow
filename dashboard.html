@@ -8,7 +8,7 @@
     <!-- Favicon de Digital Processes -->
     <link rel="icon" type="image/jpeg" href="logo-digitalprocesses.jpeg">
     
-    <link rel="stylesheet" href="dashboard-styles.css?v=20261210010445">
+    <link rel="stylesheet" href="dashboard-styles.css?v=20261210307000">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -256,7 +256,7 @@
             }
         }
     </style>
-<link rel="stylesheet" href="rf-topbar.css?v=20261210010445">
+<link rel="stylesheet" href="rf-topbar.css?v=20261210307000">
 </head>
 <body>
     <!-- Barra Superior -->
@@ -313,7 +313,7 @@
 
                 <!-- Indicadores y reportes en una columna lateral compacta -->
                 <aside class="admin-summary-rail rf-rail">
-                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="resReporteFiltros">Últimos 7 días</b></p>
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="resReporteFiltros">Esta semana</b></p>
                     <section class="table-section rf-rail-card">
                         <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Indicadores</h3></div>
                         <div class="rf-kpi-list">
@@ -365,22 +365,15 @@
                             <small id="ordenesFiltradasResumen" style="color:#64748b; font-size:0.76rem;"></small>
                         </div>
 
-                        <div class="filter-panel" style="margin-bottom: 14px;">
-                            <div class="filter-row">
-                                <div class="filter-field filter-grow">
-                                    <i class="fa-solid fa-magnifying-glass"></i>
-                                    <input type="text" id="filtroOrdenesFolio" placeholder="Filtrar por folio..." aria-label="Filtrar órdenes por folio">
+                        <div class="filter-panel rf-filtros-ordenes" style="margin-bottom: 14px;">
+                            <div class="rf-fo-grid">
+                                <div class="filter-field rf-fo-folio">
+                                    <i class="fa-solid fa-hashtag"></i>
+                                    <input type="text" id="filtroOrdenesFolio" inputmode="numeric" autocomplete="off" placeholder="Folio" aria-label="Filtrar órdenes por folio: muestra los que empiezan con lo escrito" title="Muestra solo los folios que empiezan con lo que escribas">
                                 </div>
-                                <input type="search" id="filtroOrdenesDispositivo" class="admin-filter" placeholder="Dispositivo / modelo..." aria-label="Filtrar por dispositivo">
-                                <select id="filtroOrdenesPeriodo" class="admin-filter" aria-label="Periodo de las órdenes">
-                                    <option value="hoy">Hoy</option>
-                                    <option value="semana" selected>Últimos 7 días</option>
-                                    <option value="mes">Este mes</option>
-                                    <option value="todo">Todo el historial</option>
-                                </select>
-                                <select id="filtroOrdenesTecnico" class="admin-filter" aria-label="Filtrar por técnico">
-                                    <option value="">Todos los técnicos</option>
-                                </select>
+                                <input type="text" id="filtroOrdenesCliente" class="admin-filter" data-rf-combo placeholder="Cliente" aria-label="Filtrar por cliente: escribe o elige de la lista">
+                                <input type="text" id="filtroOrdenesDispositivo" class="admin-filter" data-rf-combo placeholder="Equipo / modelo" aria-label="Filtrar por equipo: escribe el modelo o elígelo de la lista" title="Puedes escribir el modelo o seleccionarlo de la lista de equipos registrados">
+                                <input type="text" id="filtroOrdenesTecnico" class="admin-filter" data-rf-combo placeholder="Técnico" aria-label="Filtrar por técnico: escribe o elige de la lista">
                                 <select id="filtroOrdenesEstatus" class="admin-filter" aria-label="Filtrar por estatus">
                                     <option value="">Todos los estatus</option>
                                     <option value="recibido">Recibido</option>
@@ -390,6 +383,67 @@
                                     <option value="cancelado">Cancelado</option>
                                     <option value="abandonado">En resguardo</option>
                                 </select>
+
+                                <!-- Fecha: atajos + rango personalizado -->
+                                <div class="rf-pop rf-pop-fecha" id="popFechaOrdenes" data-por-defecto="semana_actual">
+                                    <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                        <i class="fa-regular fa-calendar"></i><span class="rf-pop-label" id="lblFechaOrdenes">Esta semana</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                                    </button>
+                                    <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha" hidden>
+                                        <div class="rf-pop-title">Fecha de ingreso</div>
+                                        <div class="rf-pop-chips">
+                                            <button type="button" data-periodo="hoy">Hoy</button>
+                                            <button type="button" data-periodo="ayer">Ayer</button>
+                                            <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                            <button type="button" data-periodo="mes">Este mes</button>
+                                            <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                            <button type="button" data-periodo="todo">Todo el historial</button>
+                                        </div>
+                                        <div class="rf-pop-title">Rango personalizado</div>
+                                        <div class="rf-pop-range">
+                                            <label>Desde<input type="date" id="filtroOrdenesDesde" data-rango="desde"></label>
+                                            <label>Hasta<input type="date" id="filtroOrdenesHasta" data-rango="hasta"></label>
+                                        </div>
+                                        <div class="rf-pop-actions">
+                                            <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" id="btnLimpiarFechaOrdenes" title="Regresa a la fecha por defecto (Esta semana)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                            <button type="button" class="rf-pop-apply" id="btnAplicarRangoOrdenes">Aplicar rango</button>
+                                        </div>
+                                    </div>
+                                    <select id="filtroOrdenesPeriodo" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                        <option value="hoy">Hoy</option>
+                                        <option value="ayer">Ayer</option>
+                                        <option value="semana_actual" selected>Esta semana</option>
+                                        <option value="mes">Este mes</option>
+                                        <option value="mes_pasado">Mes pasado</option>
+                                        <option value="rango">Rango personalizado</option>
+                                        <option value="todo">Todo el historial</option>
+                                    </select>
+                                </div>
+
+                                <!-- Costo: mínimo / máximo + rangos rápidos -->
+                                <div class="rf-pop" id="popCostoOrdenes">
+                                    <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                        <i class="fa-solid fa-dollar-sign"></i><span class="rf-pop-label" id="lblCostoOrdenes">Cualquier costo</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                                    </button>
+                                    <div class="rf-pop-panel rf-pop-panel-right" role="dialog" aria-label="Filtrar por costo" hidden>
+                                        <div class="rf-pop-title">Rangos rápidos</div>
+                                        <div class="rf-pop-chips">
+                                            <button type="button" data-min="0" data-max="0" title="Sin costo o en garantía">$0 · garantía</button>
+                                            <button type="button" data-min="" data-max="499.99">Menor a $500</button>
+                                            <button type="button" data-min="500" data-max="1500">$500 – $1,500</button>
+                                            <button type="button" data-min="1500.01" data-max="">Más de $1,500</button>
+                                        </div>
+                                        <div class="rf-pop-title">Rango exacto</div>
+                                        <div class="rf-pop-range">
+                                            <label>Mínimo<input type="number" id="filtroOrdenesCostoMin" min="0" step="1" placeholder="$0"></label>
+                                            <label>Máximo<input type="number" id="filtroOrdenesCostoMax" min="0" step="1" placeholder="Sin límite"></label>
+                                        </div>
+                                        <div class="rf-pop-actions">
+                                            <button type="button" class="rf-pop-link" data-costo-limpiar><i class="fa-solid fa-xmark"></i> Cualquier costo</button>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <button type="button" class="btn-secondary" id="btnLimpiarFiltrosOrdenes">
                                     <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
                                 </button>
@@ -422,13 +476,17 @@
 
             <!-- Pestaña 2: Inventario de Refacciones -->
             <div id="tab-inventario" class="tab-content rf-fit">
-                <div class="filter-panel rf-toolbar">
-                    <div class="filter-row">
-                        <div class="filter-field filter-grow">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                            <input type="text" id="buscar-refaccion" placeholder="Buscar por SKU, nombre o modelo..." aria-label="Buscar refacción">
+                <div class="filter-panel rf-toolbar rf-filtros-ordenes rf-filtros-stock">
+                    <div class="rf-fo-grid">
+                        <div class="filter-field rf-fo-folio">
+                            <i class="fa-solid fa-barcode"></i>
+                            <input type="text" id="buscar-refaccion" autocomplete="off" placeholder="SKU" aria-label="Filtrar por SKU: muestra los que empiezan con lo escrito" title="Muestra solo los SKU que empiezan con lo que escribas (p. ej. PANT, BAT-SAM)">
                         </div>
-                        <select id="filtro-categoria" class="admin-filter" aria-label="Filtrar por categoría">
+                        <input type="text" id="invEquipo" class="admin-filter" data-rf-combo placeholder="Equipo / modelo" aria-label="Filtrar por equipo compatible: escribe el modelo o elígelo de la lista" title="Puedes escribir el modelo o seleccionarlo de la lista de equipos registrados">
+                        <input type="text" id="invCategoria" class="admin-filter" data-rf-combo placeholder="Categoría" aria-label="Filtrar por categoría: escribe o elige de la lista">
+                        <input type="text" id="invProveedor" class="admin-filter" data-rf-combo placeholder="Proveedor" aria-label="Filtrar por proveedor: escribe o elige de la lista">
+                        <!-- Catálogos ocultos: otras pantallas copian de aquí las categorías y proveedores -->
+                        <select id="filtro-categoria" hidden aria-hidden="true" tabindex="-1">
                             <option value="">Todas las categorías</option>
                             <option value="Displays">Pantallas / Displays</option>
                             <option value="Baterias">Baterías</option>
@@ -443,7 +501,7 @@
                             <option value="FuentesPoder">Fuentes de poder</option>
                             <option value="TarjetasExpansion">Tarjetas de expansión</option>
                         </select>
-                        <select id="filtro-proveedor" class="admin-filter" aria-label="Filtrar por proveedor">
+                        <select id="filtro-proveedor" hidden aria-hidden="true" tabindex="-1">
                             <option value="">Todos los proveedores</option>
                             <optgroup label="Proveedores del Sistema">
                                 <option value="FixParts">FixParts México</option>
@@ -464,20 +522,45 @@
                         </select>
                         <select id="invEstado" class="admin-filter" aria-label="Filtrar por estado del stock">
                             <option value="">Stock: todo</option>
-                            <option value="con">Con existencias</option>
-                            <option value="disponible">Disponible (más de 3)</option>
                             <option value="bajo">Stock bajo (1 a 3)</option>
                             <option value="agotado">Agotadas</option>
                             <option value="inactivo">Inactivas</option>
                         </select>
-                        <select id="invPeriodo" class="admin-filter" aria-label="Filtrar por fecha de alta">
-                            <option value="todo">Alta: todas</option>
-                            <option value="hoy">Alta: hoy</option>
-                            <option value="semana">Alta: últimos 7 días</option>
-                            <option value="mes">Alta: este mes</option>
-                            <option value="mes_anterior">Alta: mes anterior</option>
-                            <option value="anio">Alta: este año</option>
-                        </select>
+                        <!-- Fecha de alta: misma lógica que Resumen y Finanzas -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaInv" data-por-defecto="todo">
+                            <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label" id="lblFechaInv">Alta: todo el historial</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de alta" hidden>
+                                <div class="rf-pop-title">Fecha de alta</div>
+                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="invDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="invHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a la fecha por defecto (todo el historial)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="invPeriodo" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Alta: hoy</option>
+                                <option value="ayer">Alta: ayer</option>
+                                <option value="semana_actual">Alta: esta semana</option>
+                                <option value="mes">Alta: este mes</option>
+                                <option value="mes_pasado">Alta: mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo" selected>Alta: todo el historial</option>
+                            </select>
+                        </div>
                         <select id="ordenInventarioAdmin" class="admin-filter" aria-label="Ordenar inventario">
                             <option value="categoria_asc">Ordenar: categoría</option>
                             <option value="nombre_asc">Ordenar: nombre</option>
@@ -486,6 +569,9 @@
                             <option value="proveedor_asc">Ordenar: proveedor</option>
                             <option value="valor_desc">Ordenar: valor en stock</option>
                         </select>
+                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosInventario" title="Limpiar filtros">
+                            <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
+                        </button>
                     </div>
                 </div>
 
@@ -528,13 +614,14 @@
                             <span hidden><select id="invValorCategoria"><option value=""></option></select><select id="invValorProveedor"><option value=""></option></select><select id="invValorEstado"><option value=""></option></select></span>
                         </div>
                         <div class="inv-valor-total">
+                            <span class="inv-valor-label"><i class="fa-solid fa-sack-dollar"></i> Valor total</span>
                             <strong class="mono-text" id="invValorStock">$0.00</strong>
                             <small id="invValorStockCorte">Calculando...</small>
                         </div>
                         <div class="inv-valor-detalle">
-                            <span><b class="mono-text" id="invValorUnidades">0</b> unidades</span>
-                            <span><b class="mono-text" id="invValorProductos">0</b> piezas</span>
-                            <span title="Diferencia entre precio de venta y de compra"><b class="mono-text" id="invValorMargen">$0</b> margen</span>
+                            <span><b class="mono-text" id="invValorUnidades">0</b><em><i class="fa-solid fa-cubes"></i> Unidades</em></span>
+                            <span><b class="mono-text" id="invValorProductos">0</b><em><i class="fa-solid fa-microchip"></i> Piezas</em></span>
+                            <span title="Diferencia entre precio de venta y de compra"><b class="mono-text" id="invValorMargen">$0</b><em><i class="fa-solid fa-chart-line"></i> Margen</em></span>
                         </div>
                     </section>                    <aside class="table-section table-report-panel rf-rail-card rf-rail-grow">
                         <div class="section-header-inline"><h3><i class="fa-solid fa-file-lines"></i> Reporte de stock</h3></div>
@@ -566,18 +653,29 @@
                                 <i class="fa-solid fa-circle-info rf-help" title="Un técnico con movimientos (órdenes) solo puede desactivarse. La eliminación se permite únicamente cuando no tiene ninguna orden registrada."></i>
                             </h3>
                         </div>
-                        <div class="filter-row rf-section-filters">
-                            <input type="search" id="buscadorTecnicosAdmin" class="admin-filter" placeholder="Buscar técnico..." aria-label="Buscar técnico">
-                            <select id="filtroEstadoTecnicosAdmin" class="admin-filter" aria-label="Filtrar técnicos por estado">
-                                <option value="">Todos los técnicos</option>
-                                <option value="activo">Activos</option>
-                                <option value="inactivo">Inactivos</option>
-                            </select>
-                            <select id="ordenPersonalAdmin" class="admin-filter" aria-label="Ordenar técnicos">
-                                <option value="nombre_asc">Ordenar: nombre</option>
-                                <option value="ordenes_desc">Ordenar: más órdenes</option>
-                                <option value="activos">Ordenar: activos primero</option>
-                            </select>
+                        <div class="rf-section-filters rf-filtros-ordenes rf-filtros-personal">
+                            <div class="rf-fo-grid">
+                                <input type="text" id="buscadorTecnicosAdmin" class="admin-filter" data-rf-combo placeholder="Buscar técnico / ingeniero" aria-label="Buscar técnico o ingeniero: escribe el nombre o correo, o elígelo de la lista" title="Escribe el nombre o correo, o elige de la lista">
+                                <select id="filtroRolTecnicosAdmin" class="admin-filter" aria-label="Filtrar por puesto">
+                                    <option value="">Técnicos e ingenieros</option>
+                                    <option value="tecnico">Solo técnicos</option>
+                                    <option value="ingeniero">Solo ingenieros</option>
+                                </select>
+                                <select id="filtroEstadoTecnicosAdmin" class="admin-filter" aria-label="Filtrar por estado">
+                                    <option value="">Todos los estados</option>
+                                    <option value="activo">Activos</option>
+                                    <option value="inactivo">Inactivos</option>
+                                    <option value="eliminado">Eliminados</option>
+                                </select>
+                                <select id="ordenPersonalAdmin" class="admin-filter" aria-label="Ordenar personal">
+                                    <option value="nombre_asc">Ordenar: nombre (A-Z)</option>
+                                    <option value="ordenes_desc">Ordenar: más órdenes</option>
+                                    <option value="ordenes_asc">Ordenar: menos órdenes</option>
+                                    <option value="antiguos">Ordenar: más antiguos</option>
+                                    <option value="recientes">Ordenar: más recientes</option>
+                                </select>
+                                <button type="button" class="btn-secondary" id="btnLimpiarFiltrosPersonal" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="orders-table">
@@ -601,13 +699,18 @@
                         <div class="section-header-inline">
                             <h3><i class="fa-solid fa-tasks"></i> Carga de trabajo <small id="cargaTrabajoResumen" class="rf-header-note"></small></h3>
                         </div>
-                        <div class="filter-row rf-section-filters">
-                            <div class="filter-field filter-grow">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                                <input type="text" id="filtroCargaBusqueda" placeholder="Buscar folio o equipo..." aria-label="Buscar en carga de trabajo">
+                        <div class="rf-section-filters rf-filtros-ordenes rf-filtros-carga">
+                            <div class="rf-fo-grid">
+                            <div class="filter-field rf-fo-folio">
+                                <i class="fa-solid fa-hashtag"></i>
+                                <input type="text" id="filtroCargaBusqueda" class="admin-filter" placeholder="Folio" inputmode="numeric" aria-label="Buscar por folio (empieza con)">
                             </div>
-                            <select id="filtroCargaTecnico" class="admin-filter" aria-label="Filtrar carga por técnico">
-                                <option value="">Todos los técnicos</option>
+                            <input type="text" id="filtroCargaEquipo" class="admin-filter" data-rf-combo placeholder="Equipo / modelo" aria-label="Filtrar por equipo: escribe o elige de la lista">
+                            <input type="text" id="filtroCargaTecnico" class="admin-filter" data-rf-combo placeholder="Técnico / ingeniero" aria-label="Filtrar por técnico o ingeniero: escribe o elige de la lista" title="Escribe el nombre del técnico o ingeniero, o elígelo de la lista">
+                            <select id="filtroCargaRol" class="admin-filter" aria-label="Filtrar por puesto">
+                                <option value="">Técnicos e ingenieros</option>
+                                <option value="tecnico">Solo técnicos</option>
+                                <option value="ingeniero">Solo ingenieros</option>
                             </select>
                             <select id="filtroCargaEstatus" class="admin-filter" aria-label="Filtrar carga por estatus">
                                 <option value="">Todos los estatus activos</option>
@@ -617,8 +720,9 @@
                                 <option value="sin asignar">Sin asignar</option>
                             </select>
                             <button type="button" class="btn-secondary" id="btnLimpiarFiltrosCarga" title="Limpiar filtros">
-                                <i class="fa-solid fa-filter-circle-xmark"></i>
+                                <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
                             </button>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="orders-table">
@@ -644,35 +748,68 @@
                                 <i class="fa-solid fa-circle-info rf-help" title="Equipos activos sin técnico: recién registrados sin asignar, o cuyo técnico fue eliminado o desactivado. Al asignarlos desaparecen de esta lista."></i>
                             </h3>
                         </div>
-                        <div class="filter-row rf-section-filters">
-                            <div class="filter-field filter-grow">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                                <input type="text" id="pendBuscar" placeholder="Folio, equipo o cliente..." aria-label="Buscar pendientes">
+                        <div class="rf-section-filters rf-filtros-ordenes rf-filtros-pend">
+                            <div class="rf-fo-grid">
+                            <div class="filter-field rf-fo-folio">
+                                <i class="fa-solid fa-hashtag"></i>
+                                <input type="text" id="pendBuscar" class="admin-filter" placeholder="Folio" inputmode="numeric" aria-label="Buscar por folio (empieza con)">
                             </div>
+                            <input type="text" id="pendEquipo" class="admin-filter" data-rf-combo placeholder="Equipo / modelo" aria-label="Filtrar por equipo: escribe o elige de la lista">
+                            <input type="text" id="pendCliente" class="admin-filter" data-rf-combo placeholder="Cliente" aria-label="Filtrar por cliente: escribe o elige de la lista">
                             <select id="pendMotivo" class="admin-filter" aria-label="Motivo">
                                 <option value="">Todos los motivos</option>
-                                <option value="sin">Sin técnico</option>
-                                <option value="eliminado">Técnico eliminado</option>
-                                <option value="inactivo">Técnico desactivado</option>
+                                <option value="sin">Sin técnico/ingeniero</option>
+                                <option value="eliminado">Técnico/ingeniero eliminado</option>
+                                <option value="inactivo">Técnico/ingeniero desactivado</option>
                             </select>
-                            <select id="pendCita" class="admin-filter" aria-label="Cita">
-                                <option value="">Cualquier cita</option>
-                                <option value="hoy">Cita hoy</option>
-                                <option value="semana">Próximos 7 días</option>
-                                <option value="vencidas">Cita vencida</option>
-                                <option value="sin">Sin cita</option>
-                            </select>
+                            <!-- Cita: mismo panel de fechas que las demás secciones -->
+                            <div class="rf-pop rf-pop-fecha" id="popFechaPend" data-por-defecto="todo">
+                                <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-regular fa-calendar"></i><span class="rf-pop-label" id="lblFechaPend">Cita: todas</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                                </button>
+                                <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de cita" hidden>
+                                    <div class="rf-pop-title">Fecha de cita</div>
+                                    <div class="rf-pop-chips">
+                                        <button type="button" data-periodo="hoy">Hoy</button>
+                                        <button type="button" data-periodo="manana">Mañana</button>
+                                        <button type="button" data-periodo="semana_cita">Esta semana</button>
+                                        <button type="button" data-periodo="proximos7">Próximos 7 días</button>
+                                        <button type="button" data-periodo="vencidas">Vencidas</button>
+                                        <button type="button" data-periodo="sin">Sin cita</button><button type="button" data-periodo="todo" class="rf-chip-ancho">Todas las citas</button>
+                                    </div>
+                                    <div class="rf-pop-title">Rango personalizado</div>
+                                    <div class="rf-pop-range">
+                                        <label>Desde<input type="date" id="pendDesde" data-rango="desde"></label>
+                                        <label>Hasta<input type="date" id="pendHasta" data-rango="hasta"></label>
+                                    </div>
+                                    <div class="rf-pop-actions">
+                                        <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a todas las citas"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                        <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                    </div>
+                                </div>
+                                <select id="pendCita" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                    <option value="todo" selected>Cita: todas</option>
+                                    <option value="hoy">Cita: hoy</option>
+                                    <option value="manana">Cita: mañana</option>
+                                    <option value="semana_cita">Cita: esta semana</option>
+                                    <option value="proximos7">Cita: próximos 7 días</option>
+                                    <option value="vencidas">Cita: vencidas</option>
+                                    <option value="sin">Sin cita</option>
+                                    <option value="rango">Rango personalizado</option>
+                                </select>
+                            </div>
                             <select id="pendPrioridad" class="admin-filter" aria-label="Prioridad">
                                 <option value="">Toda prioridad</option>
                                 <option value="urgente">Urgente</option>
+                                <option value="garantia">Garantía</option>
                                 <option value="normal">Normal</option>
                             </select>
                             <select id="pendOrden" class="admin-filter" aria-label="Ordenar">
                                 <option value="cita">Ordenar: cita más próxima</option>
-                                <option value="urgentes">Ordenar: urgentes primero</option>
-                                <option value="antiguas">Ordenar: más antiguas</option>
+                                <option value="lejana">Ordenar: cita más lejana</option>
                             </select>
-                            <button type="button" class="btn-secondary" id="btnLimpiarPendientes" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+                            <button type="button" class="btn-secondary" id="btnLimpiarPendientes" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="orders-table">
@@ -724,20 +861,52 @@
 
             <!-- Pestaña 4: Finanzas y pagos -->
             <div id="tab-finanzas" class="tab-content rf-fit">
-                <div class="filter-panel rf-toolbar">
-                    <div class="filter-row">
-                        <div class="filter-field filter-grow">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                            <input type="text" id="finBuscar" placeholder="Buscar folio o cliente..." aria-label="Buscar movimiento">
+                <div class="filter-panel rf-toolbar rf-filtros-ordenes rf-filtros-fin">
+                    <div class="rf-fo-grid">
+                        <div class="filter-field rf-fo-folio">
+                            <i class="fa-solid fa-hashtag"></i>
+                            <input type="text" id="finFolio" inputmode="numeric" autocomplete="off" placeholder="Folio" aria-label="Filtrar movimientos por folio: muestra los que empiezan con lo escrito" title="Muestra solo los folios que empiezan con lo que escribas">
                         </div>
-                        <select id="finPeriodo" class="admin-filter" aria-label="Periodo de finanzas">
-                            <option value="hoy">Hoy</option>
-                            <option value="semana" selected>Últimos 7 días</option>
-                            <option value="mes">Este mes</option>
-                            <option value="mes_anterior">Mes anterior</option>
-                            <option value="anio">Este año</option>
-                            <option value="todo">Histórico completo</option>
-                        </select>
+                        <input type="text" id="finCliente" class="admin-filter" data-rf-combo placeholder="Cliente" aria-label="Filtrar por cliente: escribe o elige de la lista">
+                        <input type="text" id="finEquipo" class="admin-filter" data-rf-combo placeholder="Equipo / modelo" aria-label="Filtrar por equipo: escribe el modelo o elígelo de la lista" title="Puedes escribir el modelo o seleccionarlo de la lista de equipos registrados">
+                        <input type="text" id="finTecnico" class="admin-filter" data-rf-combo placeholder="Técnico" aria-label="Filtrar por técnico: escribe o elige de la lista">
+
+                        <!-- Fecha: misma lógica que el Resumen -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaFin" data-por-defecto="semana_actual">
+                            <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label" id="lblFechaFin">Esta semana</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha" hidden>
+                                <div class="rf-pop-title">Fecha del movimiento</div>
+                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="finDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="finHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a la fecha por defecto (Esta semana)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="finPeriodo" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Hoy</option>
+                                <option value="ayer">Ayer</option>
+                                <option value="semana_actual" selected>Esta semana</option>
+                                <option value="mes">Este mes</option>
+                                <option value="mes_pasado">Mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo">Todo el historial</option>
+                            </select>
+                        </div>
+
                         <select id="finMetodo" class="admin-filter" aria-label="Método de pago">
                             <option value="">Todos los métodos</option>
                             <option value="efectivo">Efectivo</option>
@@ -749,10 +918,10 @@
                             <option value="anticipo">Solo anticipos</option>
                             <option value="liquidado">Solo liquidadas</option>
                         </select>
-                        <select id="finTecnico" class="admin-filter" aria-label="Técnico"><option value="">Todos los técnicos</option></select>
                         <button type="button" class="btn-secondary" id="btnLimpiarFiltrosFinanzas" title="Limpiar filtros">
-                            <i class="fa-solid fa-filter-circle-xmark"></i>
-                        </button>                    </div>
+                            <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Movimientos financieros por orden -->
@@ -780,7 +949,7 @@
                         <div class="preview-pagination" id="paginadorMovimientosFinancierosAdmin"></div>
                     </section>
                     <div class="rf-rail">
-                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="finLeyenda">Últimos 7 días</b></p>
+                    <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b id="finLeyenda">Esta semana</b></p>
                     <section class="table-section rf-rail-card">
                         <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Ingresos</h3></div>
                         <div class="rf-kpi-list">
@@ -856,25 +1025,45 @@
                  PESTAÑA: CLIENTES
                  ========================================================= -->
             <div id="tab-clientes" class="tab-content rf-fit">
-                <div class="filter-panel rf-toolbar">
-                    <div class="filter-row">
-                        <div class="filter-field filter-grow">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                            <input type="text" id="buscadorClientesAdmin" placeholder="Buscar por nombre, teléfono o correo..." aria-label="Buscar cliente">
+                <div class="filter-panel rf-toolbar rf-filtros-ordenes rf-filtros-cli">
+                    <div class="rf-fo-grid">
+                        <input type="text" id="buscadorClientesAdmin" class="admin-filter" data-rf-combo placeholder="Buscar cliente" aria-label="Filtrar por cliente: escribe nombre, teléfono o correo, o elígelo de la lista" title="Escribe el nombre, teléfono o correo, o elige al cliente de la lista">
+                        <!-- Visitas: misma lógica de fechas que las demás pestañas -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaCli" data-por-defecto="semana_actual">
+                            <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label" id="lblFechaCli">Visitas: esta semana</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de visita" hidden>
+                                <div class="rf-pop-title">Fecha de visita</div>
+                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="cliDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="cliHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a la fecha por defecto (Esta semana)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="cliPeriodo" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Visitas: hoy</option>
+                                <option value="ayer">Visitas: ayer</option>
+                                <option value="semana_actual" selected>Visitas: esta semana</option>
+                                <option value="mes">Visitas: este mes</option>
+                                <option value="mes_pasado">Visitas: mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo">Visitas: todo el historial</option>
+                            </select>
                         </div>
-                        <select id="cliPeriodo" class="admin-filter" aria-label="Visitas">
-                            <option value="todo">Visitas: todo el historial</option>
-                            <option value="hoy">Visitas: hoy</option>
-                            <option value="semana" selected>Visitas: últimos 7 días</option>
-                            <option value="mes">Visitas: este mes</option>
-                            <option value="mes_anterior">Visitas: mes anterior</option>
-                            <option value="anio">Visitas: este año</option>
-                            <option value="rango">Rango de fechas...</option>
-                        </select>
-                        <span class="rf-rango-fechas" id="cliRango" hidden>
-                            <input type="date" id="cliDesde" class="admin-filter" aria-label="Desde">
-                            <input type="date" id="cliHasta" class="admin-filter" aria-label="Hasta">
-                        </span>                        <select id="cliTipo" class="admin-filter" aria-label="Tipo de cliente">
+                        <select id="cliTipo" class="admin-filter" aria-label="Tipo de cliente">
                             <option value="">Todos los clientes</option>
                             <option value="nuevos">Nuevos en el periodo</option>
                             <option value="recurrentes">Recurrentes (2+ visitas)</option>
@@ -884,14 +1073,14 @@
                         </select>
                         <select id="cliEquipo" class="admin-filter" aria-label="Tipo de equipo"><option value="">Todo tipo de equipo</option></select>
                         <select id="ordenClientesAdmin" class="admin-filter" aria-label="Ordenar clientes">
+                            <option value="nombre_asc" selected>Ordenar: nombre (A-Z)</option>
                             <option value="ultima_desc">Ordenar: última visita</option>
                             <option value="primera_desc">Ordenar: cliente más nuevo</option>
-                            <option value="nombre_asc">Ordenar: nombre (A-Z)</option>
                             <option value="visitas_desc">Ordenar: más visitas</option>
                             <option value="cobrado_desc">Ordenar: más cobrado</option>
                             <option value="saldo_desc">Ordenar: mayor saldo</option>
                         </select>
-                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosClientes" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosClientes" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                     </div>
                 </div>
 
@@ -923,19 +1112,19 @@
                         <div class="section-header-inline"><h3><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</h3></div>
                         <div class="rf-kpi-grid rf-kpi-grid-2">
                             <div class="rf-kpi">
-                                <span>Clientes</span>
+                                <span><i class="fa-solid fa-users"></i> Clientes</span>
                                 <strong class="mono-text" id="adminClientesTotal">0</strong>
                             </div>
                             <div class="rf-kpi">
-                                <span>Visitas</span>
+                                <span><i class="fa-solid fa-door-open"></i> Visitas</span>
                                 <strong class="mono-text" id="adminClientesVisitas">0</strong>
                             </div>
                             <div class="rf-kpi">
-                                <span>Nuevos</span>
+                                <span><i class="fa-solid fa-user-plus"></i> Nuevos</span>
                                 <strong class="mono-text" id="adminClientesNuevos">0</strong>
                             </div>
                             <div class="rf-kpi">
-                                <span>Cobrado</span>
+                                <span><i class="fa-solid fa-cash-register"></i> Cobrado</span>
                                 <strong class="mono-text" id="adminClientesCobrado">$0</strong>
                             </div>
                             <div class="rf-kpi rf-kpi-accent">
@@ -961,38 +1150,60 @@
                  PESTAÑA: PROVEEDORES
                  ========================================================= -->
             <div id="tab-proveedores" class="tab-content rf-fit">
-                <div class="filter-panel rf-toolbar">
-                    <div class="filter-row">
-                        <div class="filter-field filter-grow">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                            <input type="text" id="buscadorProveedoresAdmin" placeholder="Buscar proveedor..." aria-label="Buscar proveedor">
-                        </div>
-                        <select id="provCategoria" class="admin-filter" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+                <div class="filter-panel rf-toolbar rf-filtros-ordenes rf-filtros-prov">
+                    <div class="rf-fo-grid">
+                        <input type="text" id="buscadorProveedoresAdmin" class="admin-filter" data-rf-combo placeholder="Proveedor" aria-label="Filtrar por proveedor: escribe o elige de la lista">
+                        <input type="text" id="provCategoria" class="admin-filter" data-rf-combo placeholder="Categoría" aria-label="Filtrar por categoría: escribe o elige de la lista">
+                        <!-- Mismas opciones que el filtro de estado de la pestaña Stock -->
                         <select id="provEstado" class="admin-filter" aria-label="Estado del stock">
-                            <option value="">Cualquier stock</option>
-                            <option value="con">Con existencias</option>
-                            <option value="bajo">Con piezas en stock bajo</option>
-                            <option value="agotado">Con piezas agotadas</option>
-                        </select>                        <select id="provPeriodo" class="admin-filter" aria-label="Alta de productos">
-                            <option value="todo">Alta de productos: todo</option>
-                            <option value="hoy">Alta: hoy</option>
-                            <option value="semana">Alta: últimos 7 días</option>
-                            <option value="mes">Alta: este mes</option>
-                            <option value="mes_anterior">Alta: mes anterior</option>
-                            <option value="anio">Alta: este año</option>
-                            <option value="rango">Rango de fechas...</option>
+                            <option value="">Stock: todo</option>
+                            <option value="bajo">Stock bajo (1 a 3)</option>
+                            <option value="agotado">Agotadas</option>
+                            <option value="inactivo">Inactivas</option>
                         </select>
-                        <span class="rf-rango-fechas" id="provRango" hidden>
-                            <input type="date" id="provDesde" class="admin-filter" aria-label="Desde">
-                            <input type="date" id="provHasta" class="admin-filter" aria-label="Hasta">
-                        </span>                        <select id="ordenProveedoresAdmin" class="admin-filter" aria-label="Ordenar proveedores">
+                        <!-- Alta de productos: misma lógica de fechas que las demás pestañas -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaProv" data-por-defecto="todo">
+                            <button type="button" class="admin-filter rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label" id="lblFechaProv">Alta: todo el historial</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de alta de productos" hidden>
+                                <div class="rf-pop-title">Alta de productos</div>
+                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="provDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="provHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a la fecha por defecto (todo el historial)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="provPeriodo" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Alta: hoy</option>
+                                <option value="ayer">Alta: ayer</option>
+                                <option value="semana_actual">Alta: esta semana</option>
+                                <option value="mes">Alta: este mes</option>
+                                <option value="mes_pasado">Alta: mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo" selected>Alta: todo el historial</option>
+                            </select>
+                        </div>
+                        <select id="ordenProveedoresAdmin" class="admin-filter" aria-label="Ordenar proveedores">
                             <option value="nombre_asc">Ordenar: nombre (A-Z)</option>
                             <option value="productos_desc">Ordenar: más productos</option>
                             <option value="unidades_desc">Ordenar: más unidades</option>
                             <option value="valor_desc">Ordenar: mayor valor en stock</option>
                             <option value="bajo_desc">Ordenar: más stock bajo</option>
                         </select>
-                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosProveedores" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+                        <button type="button" class="btn-secondary" id="btnLimpiarFiltrosProveedores" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                     </div>
                 </div>
 
@@ -1684,11 +1895,12 @@
 
     <!-- Scripts y Conexión con Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261210010445"></script>
-    <script src="reportes.js?v=20261210010445"></script>
-    <script src="rf-confirmar.js?v=20261210010445"></script>
-    <script src="rf-asignar-cita.js?v=20261210010445"></script>
-    <script src="dashboard.js?v=20261210010445"></script>
-    <script src="dashboard-extra.js?v=20261210010445"></script>
+    <script src="script.js?v=20261210307000"></script>
+    <script src="reportes.js?v=20261210307000"></script>
+    <script src="rf-confirmar.js?v=20261210307000"></script>
+    <script src="rf-asignar-cita.js?v=20261210307000"></script>
+    <script src="rf-combo.js?v=20261210307000"></script>
+    <script src="dashboard.js?v=20261210307000"></script>
+    <script src="dashboard-extra.js?v=20261210307000"></script>
 </body>
 </html>

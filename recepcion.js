@@ -471,17 +471,13 @@ function renderizarSelectorAgendaRecepcion() {
 
     const prefijoSel = (() => { const t = listaTecnicosRecep.find(x => x.nombre === tecnico); return t && normalizarTexto(t.rol).includes('ingeniero') ? 'Ing.' : 'Téc.'; })();
     const ocupSel = resumenOcupacionTecnicos(fecha).find(f => f.tec.nombre === tecnico);
-    contenedor.innerHTML = `<div class="selector-tec-elegido"><button type="button" class="selector-volver" data-volver-resumen><i class="fa-solid fa-arrow-left"></i> Ver todos</button><span><b>${prefijoSel} ${escaparHTML(tecnico)}</b> · ${ocupSel ? Math.round(ocupSel.ocupacion * 100) : 0}% ocupado</span></div>` + HORARIOS_INICIO_RECEP.map(hora => {
-        const minInicio = horaAMinutosRecep(hora);
-        const hayDuracionLibre = HORARIOS_FIN_RECEP.some(fin => horaAMinutosRecep(fin) > minInicio
-            && !hayChoqueAgenda(tecnico, fecha, hora, fin));
-        const ahoraSel = new Date();
-        const pasada = fecha === formatearFechaLocalISORecep(ahoraSel) && minInicio < ahoraSel.getHours() * 60 + ahoraSel.getMinutes();
-        const ocupado = !hayDuracionLibre || pasada;
-        const seleccionada = hora === horaInicioAgendaRecepSeleccionada;
-        const cita = pasada ? 'title="Esta hora ya pasó"' : (ocupado ? 'title="No hay duración disponible para este inicio"' : '');
-        return `<button type="button" class="agenda-slot ${seleccionada ? 'selected' : ''}" data-agenda-hora="${hora}" ${ocupado ? 'disabled' : ''} ${cita}>${hora}${pasada ? '' : (ocupado ? ' · Ocupado' : '')}</button>`;
-    }).join('');
+    // Línea del día: espacios libres reales al minuto (no bloques fijos de 15 min)
+    const A = window.RFAgenda;
+    const ahoraSel = new Date(), hoySel = formatearFechaLocalISORecep(ahoraSel);
+    const desdeSel = fecha < hoySel ? A.FIN : (fecha === hoySel ? Math.ceil((ahoraSel.getHours() * 60 + ahoraSel.getMinutes()) / 5) * 5 : A.INI);
+    const citasSel = bloquesOcupadosRecep(tecnico, fecha).map(b => ({ ini: b.ini, fin: b.fin, folio: b.orden.folio, equipo: b.orden.equipo || b.orden.modelo || b.orden.tipo_dispositivo || '' }));
+    contenedor.innerHTML = `<div class="selector-tec-elegido"><button type="button" class="selector-volver" data-volver-resumen><i class="fa-solid fa-arrow-left"></i> Ver todos</button><span><b>${prefijoSel} ${escaparHTML(tecnico)}</b> · ${ocupSel ? Math.round(ocupSel.ocupacion * 100) : 0}% ocupado</span></div>`
+        + A.lineaDia(citasSel, huecosLibresRecep(tecnico, fecha), { desde: desdeSel, horaSel: horaInicioAgendaRecepSeleccionada });
 
     validarHorarioAgendaRecep();
 }
@@ -3123,7 +3119,6 @@ function asegurarModalReprogramarRecep() {
                         <input type="time" id="reprogFin" class="form-control-custom" min="09:05" max="19:00" step="300">
                     </div>
                 </div>
-                <div class="rf-dur-fila" id="reprogDuraciones"><span>Duración</span>${window.RFAgenda.chipsDuracion()}</div>
                 <div class="rf-huecos-fila"><span class="rf-fila-tit">Libre ese día</span><span id="reprogHuecos"></span></div>
                 <div class="rf-hor-aviso" id="reprogAviso"></div>
                 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
@@ -3182,13 +3177,11 @@ function validarReprogramarRecep() {
     const ini = document.getElementById('reprogInicio').value;
     const fin = document.getElementById('reprogFin').value;
     const mi = horaAMinutosRecep(ini), mf = horaAMinutosRecep(fin);
-    const dur = mi !== null && mf !== null ? mf - mi : null;
-    document.querySelectorAll('#reprogDuraciones [data-rf-dur]').forEach(c => c.classList.toggle('activo', Number(c.dataset.rfDur) === dur));
     document.getElementById('reprogHuecos').innerHTML = tecnico && fecha ? A.chipsHuecos(huecosLibresRecep(tecnico, fecha, orden.id)) : '';
     let msg = '', error = true;
     if (!tecnico || !fecha) msg = 'Elige el ingeniero y el día.';
     else if (mi === null) msg = 'Escribe la hora de inicio.';
-    else if (mf === null) msg = 'Escribe la hora de fin o toca una duración.';
+    else if (mf === null) msg = 'Escribe la hora de fin.';
     else if (mi < A.INI || mf > A.FIN) msg = 'El horario del taller es de 9:00 a 19:00.';
     else if (mf <= mi) msg = 'La hora de fin debe ser después del inicio.';
     else {

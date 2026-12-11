@@ -104,7 +104,16 @@ function rfContenedorTabla(idControles) {
     return tabla ? tabla.parentElement : null;
 }
 
+// Las tablas con filas estiradas (.rf-filas-llenas) se miden a su alto natural
 function rfFilasQueCaben(idControles, base) {
+    const envoltura = rfContenedorTabla(idControles);
+    const estirada = envoltura && envoltura.classList.contains('rf-filas-llenas');
+    if (estirada) envoltura.classList.remove('rf-filas-llenas');
+    try { return rfFilasQueCabenMedir(idControles, base); }
+    finally { if (estirada) envoltura.classList.add('rf-filas-llenas'); }
+}
+
+function rfFilasQueCabenMedir(idControles, base) {
     if (!RF_FIT_MEDIA || !RF_FIT_MEDIA.matches) return base;
     const envoltura = rfContenedorTabla(idControles);
     if (!envoltura || !envoltura.offsetParent) return null;
@@ -190,6 +199,15 @@ window.repairflowPaginar = function (clave, elementos, tamanoBase, idControles, 
     const estado = window.REPAIRFLOW_PAGINAS[clave] || (window.REPAIRFLOW_PAGINAS[clave] = 0);
     if (estado >= paginas) window.REPAIRFLOW_PAGINAS[clave] = paginas - 1;
     const pagina = window.REPAIRFLOW_PAGINAS[clave];
+    // Página llena: las filas se reparten el alto de la tabla para que no quede espacio en blanco abajo.
+    // La última página (incompleta) conserva el alto normal de sus filas.
+    const envoltura = rfContenedorTabla(idControles);
+    if (envoltura) {
+        const cuerpo = envoltura.querySelector('table')?.tBodies[0];
+        const enTarjetas = cuerpo && getComputedStyle(cuerpo).display === 'grid';
+        const llena = RF_FIT_MEDIA && RF_FIT_MEDIA.matches && !enTarjetas && total > 0 && (pagina + 1) * tamano <= total;
+        envoltura.classList.toggle('rf-filas-llenas', !!llena);
+    }
     const contenedor = document.getElementById(idControles);
     if (contenedor) {
         if (!total) {
@@ -642,6 +660,31 @@ window.RFAgenda = (function () {
         if (hasta - cursor >= minDur) res.push({ ini: cursor, fin: hasta });
         return res;
     }
+    // Línea del día para "Asignar cita": espacios libres reales (al minuto) y citas, en orden.
+    // citas: [{ini, fin, folio, equipo}] · libres: huecos elegibles · desde: antes de esto ya pasó.
+    function lineaDia(citas, libres, opts = {}) {
+        const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const desde = Math.min(FIN, Math.max(INI, opts.desde ?? INI));
+        const sel = aMin(opts.horaSel);
+        const segs = [];
+        citas.forEach(c => { const ini = Math.max(c.ini, INI), fin = Math.min(c.fin, FIN); if (fin > ini) segs.push({ t: 'cita', ini, fin, c }); });
+        libres.forEach(h => segs.push({ t: 'libre', ini: h.ini, fin: h.fin }));
+        if (desde > INI) huecos(citas, INI, desde, 1).forEach(h => segs.push({ t: 'pasado', ini: h.ini, fin: h.fin }));
+        segs.sort((a, b) => a.ini - b.ini || a.fin - b.fin);
+        if (!segs.length) return '<div class="rf-linea-dia"><div class="rf-seg rf-seg-pasado"><span>Sin espacios libres este día.</span></div></div>';
+        const alto = m => Math.round(Math.min(92, Math.max(34, m * 0.45)));
+        return `<div class="rf-linea-dia">${segs.map(s => {
+            const rango = `${aHora(s.ini)}–${aHora(s.fin)}`;
+            const st = `style="min-height:${alto(s.fin - s.ini)}px"`;
+            if (s.t === 'libre') {
+                const on = sel !== null && sel >= s.ini && sel < s.fin;
+                return `<button type="button" class="rf-seg rf-seg-libre${on ? ' activo' : ''}" data-agenda-hora="${aHora(s.ini)}" ${st} title="Empezar a las ${aHora(s.ini)}"><span><i class="fa-solid fa-plus"></i> Libre <b>${rango}</b></span><small>${duracionTexto(s.fin - s.ini)}</small></button>`;
+            }
+            if (s.t === 'pasado') return `<div class="rf-seg rf-seg-pasado" ${st}><span>${rango}</span><small>Ya pasó</small></div>`;
+            const c = s.c;
+            return `<div class="rf-seg rf-seg-cita" ${st}><span><b>${rango}</b>${c.folio ? ` · #${escH(c.folio)}` : ''}${c.equipo ? ` · ${escH(c.equipo)}` : ''}</span><small>Ocupado</small></div>`;
+        }).join('')}</div>`;
+    }
     function chipsDuracion(actual) {
         return DURACIONES.map(d => `<button type="button" class="rf-dur-chip${actual === d ? ' activo' : ''}" data-rf-dur="${d}">${d < 60 ? d + ' min' : (d / 60) + ' h'}</button>`).join('');
     }
@@ -681,5 +724,5 @@ window.RFAgenda = (function () {
 `;
         document.head.appendChild(st);
     }
-    return { INI, FIN, DUR_MIN, DURACIONES, aMin, aHora, duracionTexto, huecos, chipsDuracion, chipsHuecos, sincronizar };
+    return { INI, FIN, DUR_MIN, DURACIONES, aMin, aHora, duracionTexto, huecos, lineaDia, chipsDuracion, chipsHuecos, sincronizar };
 })();

@@ -594,32 +594,81 @@
         }).join('');
     }
 
+    // Listas de los desplegables con búsqueda de Stock (se leen al abrirlos)
+    const contarPiezas = n => `${n} pieza${n === 1 ? '' : 's'}`;
+    function opcionesEquipoStockAdmin() {
+        const conteo = new Map();
+        obtenerRefaccionesBase().forEach(item => {
+            const modelo = String(item.compatibilidad || '').trim();
+            if (modelo && !/^seg[uú]n /i.test(modelo)) conteo.set(modelo, (conteo.get(modelo) || 0) + 1);
+        });
+        return [...conteo].map(([valor, n]) => ({ valor, detalle: contarPiezas(n) }));
+    }
+    function opcionesCategoriaStockAdmin() {
+        const conteo = new Map();
+        obtenerRefaccionesBase().forEach(item => {
+            const etiqueta = obtenerNombreCategoriaLegible(item.categoria);
+            conteo.set(etiqueta, (conteo.get(etiqueta) || 0) + 1);
+        });
+        // También las categorías del catálogo aunque aún no tengan piezas
+        [...(document.getElementById('filtro-categoria')?.options || [])].filter(o => o.value).forEach(o => {
+            const etiqueta = obtenerNombreCategoriaLegible(o.value);
+            if (!conteo.has(etiqueta)) conteo.set(etiqueta, 0);
+        });
+        return [...conteo].map(([valor, n]) => ({ valor, detalle: contarPiezas(n) }));
+    }
+    function opcionesProveedorStockAdmin() {
+        const conteo = new Map();
+        obtenerRefaccionesBase().forEach(item => {
+            const nombre = String(item.proveedor || '').trim();
+            if (nombre) conteo.set(nombre, (conteo.get(nombre) || 0) + 1);
+        });
+        // Proveedores dados de alta en el catálogo (aunque no tengan piezas)
+        leerProveedoresAdministrados().forEach(nombre => {
+            const n = String(nombre || '').trim();
+            if (n && ![...conteo.keys()].some(k => normalizar(k) === normalizar(n))) conteo.set(n, 0);
+        });
+        return [...conteo].map(([valor, n]) => ({ valor, detalle: contarPiezas(n) }));
+    }
+
     function filtrosInventarioActuales() {
-        const texto = normalizar(document.getElementById('buscar-refaccion')?.value || '');
-        const cat = normalizar(document.getElementById('filtro-categoria')?.value || '');
-        const prov = normalizar(document.getElementById('filtro-proveedor')?.value || '');
+        // SKU: solo los que EMPIEZAN con lo escrito (como el folio en Resumen y Finanzas)
+        const sku = normalizar(document.getElementById('buscar-refaccion')?.value || '').replace(/\s+/g, '');
+        const equipo = normalizar(document.getElementById('invEquipo')?.value || '');
+        const cat = normalizar(document.getElementById('invCategoria')?.value || '');
+        const prov = normalizar(document.getElementById('invProveedor')?.value || '');
         const estado = document.getElementById('invEstado')?.value || '';
         const rango = rangoPeriodoAdmin('inv');
 
         return obtenerRefaccionesBase().filter((item) => {
-            const nombre = normalizar(`${nombreProducto(item)} ${item.sku || ''} ${item.compatibilidad || ''}`);
+            const skuItem = normalizar(item.sku || '').replace(/\s+/g, '');
+            const equipoItem = normalizar(`${item.compatibilidad || ''} ${nombreProducto(item)}`);
             const catRaw = normalizar(item.categoria || '');
             const catLegible = normalizar(obtenerNombreCategoriaLegible(item.categoria));
             const provItem = normalizar(item.proveedor || '');
-            const stock = numero(item.stock);
-            const activo = productoActivo(item);
-            const coincideEstado = !estado
-                || (estado === 'con' && stock > 0)
-                || (estado === 'disponible' && activo && stock > 3)
-                || (estado === 'bajo' && activo && stock > 0 && stock <= 3)
-                || (estado === 'agotado' && stock === 0)
-                || (estado === 'inactivo' && !activo);
-            return (!texto || nombre.includes(texto))
+            return (!sku || skuItem.startsWith(sku))
+                && (!equipo || equipoItem.includes(equipo))
                 && (!cat || catRaw.includes(cat) || catLegible.includes(cat))
                 && (!prov || provItem.includes(prov))
-                && coincideEstado
+                && coincideEstadoStockAdmin(item, estado)
                 && rango.dentro(fechaAltaRefaccion(item));
         });
+    }
+
+    // Estado del stock de una pieza (mismo criterio en Stock y Proveedores)
+    function coincideEstadoStockAdmin(item, estado) {
+        if (!estado) return true;
+        const stock = numero(item.stock);
+        const activo = productoActivo(item);
+        return (estado === 'bajo' && activo && stock > 0 && stock <= 3)
+            || (estado === 'agotado' && stock === 0)
+            || (estado === 'inactivo' && !activo);
+    }
+
+    // Categoría escrita o elegida: coincide con el nombre interno o el legible
+    function coincideCategoriaAdmin(item, cat) {
+        if (!cat) return true;
+        return normalizar(item.categoria || '').includes(cat) || normalizar(obtenerNombreCategoriaLegible(item.categoria)).includes(cat);
     }
 
     function repintarInventario() {
@@ -662,9 +711,10 @@
             descripcion: 'Existencias, proveedor y valor del inventario de refacciones según los filtros de la pantalla Stock.',
             archivo: 'RepairFlow_Stock',
             filtros: [
-                ['Búsqueda', filtroTxt('buscar-refaccion', 'Sin búsqueda')],
-                ['Categoría', filtroTxt('filtro-categoria')],
-                ['Proveedor', filtroTxt('filtro-proveedor')],
+                ...(filtroTxt('buscar-refaccion', '') ? [['SKU (empieza con)', filtroTxt('buscar-refaccion', '')]] : []),
+                ...(filtroTxt('invEquipo', '') ? [['Equipo / modelo', filtroTxt('invEquipo', '')]] : []),
+                ['Categoría', filtroTxt('invCategoria', 'Todas')],
+                ['Proveedor', filtroTxt('invProveedor', 'Todos')],
                 ['Estado del stock', filtroTxt('invEstado')],
                 ['Fecha de alta', rangoPeriodoAdmin('inv').etiqueta.replace(/^Alta: /, '')],
                 ['Orden', filtroTxt('ordenInventarioAdmin')]
@@ -929,7 +979,16 @@
         else if (periodo === 'mes') { desde = iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1)); hasta = iso(hoy); }
         else if (periodo === 'mes_anterior') { desde = iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)); hasta = iso(new Date(hoy.getFullYear(), hoy.getMonth(), 0)); }
         else if (periodo === 'anio') { desde = iso(new Date(hoy.getFullYear(), 0, 1)); hasta = iso(hoy); }
-        else if (periodo === 'rango') { desde = document.getElementById(`${prefijo}Desde`)?.value || ''; hasta = document.getElementById(`${prefijo}Hasta`)?.value || ''; }
+        else if (periodo === 'rango') {
+            // Si el periodo es un panel de fecha (.rf-pop-fecha), se usa el rango ya aplicado
+            const aplicado = document.getElementById(`${prefijo}Periodo`)?.rfRango;
+            desde = aplicado ? aplicado.desde : (document.getElementById(`${prefijo}Desde`)?.value || '');
+            hasta = aplicado ? aplicado.hasta : (document.getElementById(`${prefijo}Hasta`)?.value || '');
+        }
+        else if (typeof window.rangoFechasPeriodoAdmin === 'function' && ['ayer', 'semana_actual', 'mes_pasado'].includes(periodo)) {
+            // Mismos atajos que Resumen y Finanzas
+            ({ desde, hasta } = window.rangoFechasPeriodoAdmin(periodo));
+        }
         const etiqueta = periodo === 'todo' ? 'Todo el historial'
             : periodo === 'rango' ? `${desde ? mostrarFecha(desde) : 'Inicio'} a ${hasta ? mostrarFecha(hasta) : 'hoy'}`
             : `${filtroTxt(`${prefijo}Periodo`)} (${mostrarFecha(desde)} a ${mostrarFecha(hasta)})`;
@@ -949,9 +1008,20 @@
         return isNaN(d) ? String(c).slice(0, 10) : isoLocal(d);
     }
 
+    // Opciones del buscador de clientes: nombre arriba, teléfono y correo abajo.
+    // Solo los clientes con visitas en la fecha y tipo de equipo elegidos, para que elegir uno nunca deje la tabla vacía.
+    function opcionesBuscadorClientesAdmin() {
+        const rango = rangoPeriodoAdmin('cli');
+        const equipo = document.getElementById('cliEquipo')?.value || '';
+        return construirClientes().filter(c => c.ordenes.some(o => rango.dentro(fechaRegistroOrden(o)) && (!equipo || o.tipo_dispositivo === equipo))).map(c => ({
+            valor: String(c.nombre || '').trim(),
+            detalle: [c.telefono, c.correo].map(v => String(v || '').trim()).filter(Boolean).join(' · ') || 'Sin teléfono ni correo'
+        })).filter(o => o.valor);
+    }
+
     function clientesFiltrados() {
         const texto = normalizar(document.getElementById('buscadorClientesAdmin')?.value || '');
-        const orden = document.getElementById('ordenClientesAdmin')?.value || 'ultima_desc';
+        const orden = document.getElementById('ordenClientesAdmin')?.value || 'nombre_asc';
         const tipo = document.getElementById('cliTipo')?.value || '';
         const equipo = document.getElementById('cliEquipo')?.value || '';
         const rango = rangoPeriodoAdmin('cli');
@@ -1030,13 +1100,16 @@
         setTexto('adminClientesSaldo', dinero(saldoPendiente));
         setTexto('adminClientesNuevos', String(lista.filter(c => rangoCli.dentro(c.primera)).length));
         setTexto('adminClientesCobrado', dinero(lista.reduce((t, c) => t + c.cobrado, 0)));
+        const envolturaCli = tbody.closest('.table-responsive');
         if (!lista.length) {
+            envolturaCli?.classList.remove('rf-filas-llenas');
             tbody.innerHTML = '<tr><td colspan="6" class="admin-empty">No hay clientes que coincidan con los filtros.</td></tr>';
             document.getElementById('paginadorClientesAdmin')?.replaceChildren();
             return;
         }
 
         const visibles = window.repairflowPaginar('admin-clients', lista, 5, 'paginadorClientesAdmin', () => renderizarClientesAdmin(false));
+        // Las filas que llenan el alto las maneja repairflowPaginar (script.js) para todas las tablas
         tbody.innerHTML = visibles.map((cliente) => `
             <tr class="order-summary-row">
                 <td><strong>${esc(cliente.nombre)}</strong></td>
@@ -1273,14 +1346,14 @@
     function proveedoresFiltrados() {
         const texto = normalizar(document.getElementById('buscadorProveedoresAdmin')?.value || '');
         const orden = document.getElementById('ordenProveedoresAdmin')?.value || 'nombre_asc';
-        const categoria = document.getElementById('provCategoria')?.value || '';
+        const categoria = normalizar(document.getElementById('provCategoria')?.value || '');
         const estado = document.getElementById('provEstado')?.value || '';
         const rango = rangoPeriodoAdmin('prov');
-        const filtraPiezas = Boolean(categoria || rango.periodo !== 'todo');
+        const filtraPiezas = Boolean(categoria || estado || rango.periodo !== 'todo');
 
-        // Cada proveedor se recalcula solo con las piezas que cumplen categoría y fecha de alta
+        // Cada proveedor se recalcula solo con las piezas que cumplen categoría, estado del stock y fecha de alta
         let lista = construirProveedores().map(p => {
-            const items = p.items.filter(i => (!categoria || normalizar(i.categoria) === normalizar(categoria)) && rango.dentro(fechaAltaRefaccion(i)));
+            const items = p.items.filter(i => coincideCategoriaAdmin(i, categoria) && coincideEstadoStockAdmin(i, estado) && rango.dentro(fechaAltaRefaccion(i)));
             if (filtraPiezas && !items.length) return null;
             const grupo = { ...p, items, productos: items.length, unidades: 0, valorCompra: 0, valorVenta: 0, stockBajo: 0, agotados: 0, categorias: new Set() };
             items.forEach(i => {
@@ -1298,11 +1371,8 @@
         }).filter(Boolean);
 
         lista = lista.filter(p => {
-            if (texto && !normalizar(`${p.nombre} ${(p.listaCategorias || []).join(' ')} ${p.items.map(i => `${i.sku || ''} ${nombreProducto(i)}`).join(' ')}`).includes(texto)) return false;
-            if (estado === 'con' && !(p.unidades > 0)) return false;
-            if (estado === 'bajo' && !(p.stockBajo > 0)) return false;
-            if (estado === 'agotado' && !(p.agotados > 0)) return false;
-            if (estado === 'sin' && p.productos > 0) return false;
+            // Proveedor escrito o elegido de la lista
+            if (texto && !normalizar(p.nombre).includes(texto)) return false;
             return true;
         });
 
@@ -1317,10 +1387,10 @@
     }
 
     function poblarCategoriasProveedoresAdmin() {
-        const sel = document.getElementById('provCategoria');
-        const origen = document.getElementById('filtro-categoria');
-        if (!sel || sel.options.length > 1 || !origen) return;
-        [...origen.options].filter(o => o.value).forEach(o => sel.add(new Option(o.textContent, o.value)));
+        // La categoría ahora es un desplegable con búsqueda: sus opciones se leen al abrirlo
+    }
+    function opcionesProveedoresTablaAdmin() {
+        return construirProveedores().map(p => ({ valor: p.nombre, detalle: `${p.productos} pieza${p.productos === 1 ? '' : 's'}` }));
     }
     function renderizarProveedoresAdmin(reiniciarVista = true) {
         const tbody = document.getElementById('tablaProveedoresAdmin');
@@ -1533,9 +1603,9 @@
             archivo: `RepairFlow_Proveedores_${rango.periodo}`,
             filtros: [
                 ['Alta de productos', rango.etiqueta],
-                ['Categoría', filtroTxt('provCategoria')],
+                ['Proveedor', filtroTxt('buscadorProveedoresAdmin', 'Todos')],
+                ['Categoría', filtroTxt('provCategoria', 'Todas')],
                 ['Estado del stock', filtroTxt('provEstado')],
-                ['Búsqueda', filtroTxt('buscadorProveedoresAdmin', 'Sin búsqueda')],
                 ['Orden', filtroTxt('ordenProveedoresAdmin')]
             ],
             resumen: [
@@ -2050,11 +2120,24 @@
     // =========================================================
     // GESTIÓN DE PERSONAL: ACTIVAR / DESACTIVAR / ELIMINAR
     // =========================================================
-    function construirTecnicosMetricas() {
+    function construirTecnicosMetricas(incluirEliminados = false) {
         let base = tecnicosExtra.filter((tec) => {
             const rol = normalizar(tec.rol);
             return rol.includes('tecnico') || rol.includes('ingeniero') || !tec.rol;
         });
+
+        // Eliminados: ya no tienen cuenta pero su nombre sigue en órdenes registradas
+        if (incluirEliminados && base.length) {
+            const conCuenta = new Set(tecnicosExtra.map(tec => normalizar(tec.nombre)));
+            const vistos = new Set();
+            obtenerOrdenesBase().forEach((orden) => {
+                const nombre = String(orden.tecnico || '').trim();
+                const clave = normalizar(nombre);
+                if (!nombre || clave === 'sin asignar' || conCuenta.has(clave) || vistos.has(clave) || tecnicoDeOrden(nombre)) return;
+                vistos.add(clave);
+                base = base.concat({ id: null, nombre, rol: 'tecnico', correo: '', activo: false, eliminado: true });
+            });
+        }
 
         if (!base.length) {
             const nombres = new Set();
@@ -2087,7 +2170,10 @@
                 nombre: tec.nombre || 'Sin nombre',
                 rol: normalizar(tec.rol).includes('ingeniero') ? 'Ingeniero' : 'Técnico',
                 correo: tec.correo || '',
-                activo: tecnicoActivo(tec),
+                activo: !tec.eliminado && tecnicoActivo(tec),
+                eliminado: !!tec.eliminado,
+                // Fecha y hora completas de alta, para ordenar por antigüedad sin empates
+                alta: tec.created_at ? String(tec.created_at) : '',
                 total: propias.length,
                 finalizadas,
                 enProceso: propias.length - finalizadas,
@@ -2100,8 +2186,9 @@
     }
 
     function poblarFiltroCargaTecnicos() {
+        // El técnico ahora es un campo con lista (RFCombo); solo se llena el select si existe como tal
         const select = document.getElementById('filtroCargaTecnico');
-        if (select) {
+        if (select && select.tagName === 'SELECT') {
             const actual = select.value;
             const nombres = new Set([
                 ...tecnicosExtra.map(tec => tec.nombre).filter(Boolean),
@@ -2133,13 +2220,19 @@
             return fechaB.localeCompare(fechaA) || String(b.folio).localeCompare(String(a.folio), 'es', { numeric: true });
         });
 
-        const texto = normalizar(document.getElementById('filtroCargaBusqueda')?.value || '');
+        // Folio: solo los que empiezan con lo escrito (sin "#" ni espacios)
+        const folio = normalizar(document.getElementById('filtroCargaBusqueda')?.value || '').replace(/[#\s]/g, '');
+        const equipo = normalizar(document.getElementById('filtroCargaEquipo')?.value || '');
         const tecnico = normalizar(document.getElementById('filtroCargaTecnico')?.value || '');
         const estatus = normalizar(document.getElementById('filtroCargaEstatus')?.value || '');
+        const rol = document.getElementById('filtroCargaRol')?.value || '';
         const filtradas = activas.filter(orden => {
             const estado = normalizar(orden.estatus || 'recibido');
-            if (texto && !normalizar(`${orden.folio} ${orden.equipo} ${orden.falla} ${orden.diagnostico} ${orden.tecnico}`).includes(texto)) return false;
-            if (tecnico && !normalizar(orden.tecnico).includes(tecnico)) return false;
+            // Puesto: según la cuenta del técnico asignado (sin asignar o eliminado no tiene puesto)
+            if (rol && rolDeTecnicoOrden(orden.tecnico) !== rol) return false;
+            if (folio &&!normalizar(orden.folio).replace(/[#\s]/g, '').startsWith(folio)) return false;
+            if (equipo && !normalizar(`${orden.equipo} ${orden.tipo_dispositivo || ''}`).includes(equipo)) return false;
+            if (tecnico && !normalizar(orden.tecnico || 'Sin asignar').includes(tecnico)) return false;
             if (estatus === 'sin asignar' && normalizar(orden.tecnico) !== 'sin asignar' && orden.tecnico) return false;
             if (estatus && estatus !== 'sin asignar' && estatus === 'listo' && !estado.includes('listo')) return false;
             if (estatus && estatus !== 'sin asignar' && estatus !== 'listo' && !estado.includes(estatus)) return false;
@@ -2195,13 +2288,23 @@
         const criterio = document.getElementById('ordenPersonalAdmin')?.value || 'nombre_asc';
         const texto = normalizar(document.getElementById('buscadorTecnicosAdmin')?.value || '');
         const filtroActivo = document.getElementById('filtroEstadoTecnicosAdmin')?.value || '';
-        const lista = construirTecnicosMetricas().filter(tec => {
-            const coincideTexto = !texto || normalizar(`${tec.nombre} ${tec.correo} ${tec.rol}`).includes(texto);
-            const coincideEstado = !filtroActivo || (filtroActivo === 'activo' ? tec.activo : !tec.activo);
-            return coincideTexto && coincideEstado;
+        const filtroRol = document.getElementById('filtroRolTecnicosAdmin')?.value || '';
+        // "Todos los estados" = activos e inactivos; los eliminados se ven solo con su opción
+        const lista = construirTecnicosMetricas(filtroActivo === 'eliminado').filter(tec => {
+            const coincideTexto = !texto || normalizar(`${tec.nombre} ${tec.correo}`).includes(texto);
+            const coincideRol = !filtroRol || normalizar(tec.rol) === filtroRol;
+            const coincideEstado = filtroActivo === 'eliminado' ? tec.eliminado
+                : !filtroActivo || (filtroActivo === 'activo' ? tec.activo : !tec.activo);
+            return coincideTexto && coincideRol && coincideEstado;
         });
-        if (criterio === 'ordenes_desc') lista.sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'));
-        else if (criterio === 'activos') lista.sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, 'es'));
+        const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
+        // Sin fecha de alta (p. ej. eliminados) van al final
+        const altaAsc = (a, b) => (a.alta || '9999') .localeCompare(b.alta || '9999');
+        if (criterio === 'ordenes_desc') lista.sort((a, b) => b.total - a.total || porNombre(a, b));
+        else if (criterio === 'ordenes_asc') lista.sort((a, b) => a.total - b.total || porNombre(a, b));
+        else if (criterio === 'antiguos') lista.sort((a, b) => altaAsc(a, b) || porNombre(a, b));
+        else if (criterio === 'recientes') lista.sort((a, b) => (b.alta || '').localeCompare(a.alta || '') || porNombre(a, b));
+        else if (criterio === 'activos') lista.sort((a, b) => Number(b.activo) - Number(a.activo) || porNombre(a, b));
         return lista;
     }
 
@@ -2214,7 +2317,7 @@
         actualizarBadgePendientes();
 
         if (!lista.length) {
-            tbody.innerHTML = '<tr><td colspan="5" class="admin-empty">No hay técnicos ni ingenieros registrados.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="admin-empty">No hay técnicos ni ingenieros que coincidan con los filtros.</td></tr>';
             document.getElementById('paginadorTecnicosAdmin')?.replaceChildren();
             return;
         }
@@ -2237,7 +2340,7 @@
 
             return `<tr class="${tec.activo ? '' : 'fila-inactiva'} order-summary-row">
                 <td><strong>${esc(tec.nombre)}</strong><small class="table-secondary-line">${esc(tec.rol)}${tec.correo ? ' · ' + esc(tec.correo) : ''}</small></td>
-                <td>${tec.activo ? '<span class="status status-ready">Activo</span>' : '<span class="badge-inactivo">Inactivo</span>'}</td>
+                <td>${tec.eliminado ? '<span class="badge-inactivo">Eliminado</span>' : tec.activo ? '<span class="status status-ready">Activo</span>' : '<span class="badge-inactivo">Inactivo</span>'}</td>
                 <td><div class="tec-carga-meter tec-carga-${nivel}" title="${activas.length} orden(es) activa(s)"><span style="width:${Math.min(100, activas.length / maxCarga * 100)}%"></span></div><small class="tec-carga-num">${activas.length} activa(s)</small></td>
                 <td class="mono-text">${tec.finalizadas}</td>
                 <td><button type="button" class="btn-expand-row" aria-expanded="false"><i class="fa-solid fa-chevron-down"></i><span class="expand-label">Detalles</span></button></td>
@@ -2246,7 +2349,7 @@
                 <td colspan="5">
                     <div class="order-detail-actions">
                         ${tec.total ? `<button type="button" class="btn-mini btn-mini-primary" data-admin-action="ver-carga-tecnico" data-nombre="${nombreAttr}"><i class="fa-solid fa-list-check"></i> Ver carga</button>` : ''}
-                        ${toggle} ${eliminar}
+                        ${tec.eliminado ? '<small class="table-secondary-line">Cuenta eliminada: solo queda en órdenes registradas.</small>' : `${toggle} ${eliminar}`}
                     </div>
                 </td>
             </tr>`;
@@ -2261,6 +2364,7 @@
             archivo: 'RepairFlow_Personal',
             filtros: [
                 ['Búsqueda', filtroTxt('buscadorTecnicosAdmin', 'Sin búsqueda')],
+                ['Puesto', filtroTxt('filtroRolTecnicosAdmin')],
                 ['Estado', filtroTxt('filtroEstadoTecnicosAdmin')],
                 ['Orden', filtroTxt('ordenPersonalAdmin')]
             ],
@@ -2299,8 +2403,10 @@
             descripcion: 'Órdenes activas en taller (sin entregadas, canceladas ni en resguardo) según los filtros de la pantalla Técnicos.',
             archivo: 'RepairFlow_Carga_Trabajo',
             filtros: [
-                ['Búsqueda', filtroTxt('filtroCargaBusqueda', 'Sin búsqueda')],
-                ['Técnico', filtroTxt('filtroCargaTecnico')],
+                ['Folio (empieza con)', filtroTxt('filtroCargaBusqueda', 'Todos')],
+                ['Equipo / modelo', filtroTxt('filtroCargaEquipo', 'Todos')],
+                ['Técnico / ingeniero', filtroTxt('filtroCargaTecnico', 'Todos')],
+                ['Puesto', filtroTxt('filtroCargaRol')],
                 ['Estatus', filtroTxt('filtroCargaEstatus')]
             ],
             resumen: [
@@ -2332,7 +2438,7 @@
     // PENDIENTES DE ASIGNAR: equipos activos sin técnico válido
     // (recién registrados sin asignar, o con técnico eliminado/desactivado)
     // =========================================================
-    const MOTIVO_PENDIENTE = { sin: 'Sin técnico', eliminado: 'Técnico eliminado', inactivo: 'Técnico desactivado' };
+    const MOTIVO_PENDIENTE = { sin: 'Sin técnico/ingeniero', eliminado: 'Técnico/ingeniero eliminado', inactivo: 'Técnico/ingeniero desactivado' };
 
     function isoLocalAdmin(fecha) {
         return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
@@ -2343,6 +2449,15 @@
             const rol = normalizar(tec.rol);
             return (rol.includes('tecnico') || rol.includes('ingeniero') || !tec.rol) && tecnicoActivo(tec);
         });
+    }
+
+    // 'tecnico' o 'ingeniero' según la cuenta del técnico de una orden; '' si no tiene cuenta
+    function rolDeTecnicoOrden(nombreOrden) {
+        const nombre = String(nombreOrden || '').trim();
+        if (!nombre || normalizar(nombre) === 'sin asignar') return '';
+        const tec = tecnicoDeOrden(nombre);
+        if (!tec) return '';
+        return normalizar(tec.rol).includes('ingeniero') ? 'ingeniero' : 'tecnico';
     }
 
     function tecnicoDeOrden(nombreOrden) {
@@ -2383,38 +2498,70 @@
         return fecha ? `${fecha} ${String(orden.hora_cita || '99:99').slice(0, 5)}` : '9999';
     }
 
+    // 'urgente', 'garantia' o 'normal'
+    function prioridadPendiente(orden) {
+        const p = normalizar(orden.prioridad);
+        if (p.includes('urg')) return 'urgente';
+        if (p.includes('garant')) return 'garantia';
+        return 'normal';
+    }
+
+    // Rango del panel "Cita" (fechas de cita: incluye días que vienen)
+    function rangoCitaPendientesAdmin() {
+        const sel = document.getElementById('pendCita');
+        const cita = sel?.value || 'todo';
+        const hoyD = new Date();
+        const iso = d => isoLocalAdmin(d);
+        const mas = n => { const d = new Date(hoyD); d.setDate(d.getDate() + n); return iso(d); };
+        const hoy = iso(hoyD);
+        if (cita === 'hoy') return { cita, desde: hoy, hasta: hoy };
+        if (cita === 'manana') return { cita, desde: mas(1), hasta: mas(1) };
+        if (cita === 'semana_cita') {
+            // Lunes a domingo de esta semana
+            const dia = (hoyD.getDay() + 6) % 7;
+            return { cita, desde: mas(-dia), hasta: mas(6 - dia) };
+        }
+        if (cita === 'proximos7') return { cita, desde: hoy, hasta: mas(7) };
+        if (cita === 'vencidas') return { cita, desde: '', hasta: mas(-1) };
+        if (cita === 'rango') { const r = sel?.rfRango || {}; return { cita, desde: r.desde || '', hasta: r.hasta || '' }; }
+        return { cita, desde: '', hasta: '' };
+    }
+
     function pendientesFiltradosAdmin() {
         const todas = listaPendientesAdmin();
         const val = id => document.getElementById(id)?.value || '';
-        const texto = normalizar(val('pendBuscar'));
+        // Folio: solo los que empiezan con lo escrito (sin "#" ni espacios)
+        const folio = normalizar(val('pendBuscar')).replace(/[#\s]/g, '');
+        const equipo = normalizar(val('pendEquipo'));
+        const cliente = normalizar(val('pendCliente'));
         const motivo = val('pendMotivo');
-        const cita = val('pendCita');
         const prioridad = val('pendPrioridad');
         const orden = val('pendOrden') || 'cita';
-        const hoy = isoLocalAdmin(new Date());
-        const en7 = isoLocalAdmin(new Date(Date.now() + 7 * 86400000));
-        const esUrgente = o => normalizar(o.prioridad).includes('urg');
+        const { cita, desde, hasta } = rangoCitaPendientesAdmin();
 
         const filtradas = todas.filter(({ orden: o, motivo: m }) => {
-            if (texto && !normalizar(`${o.folio} ${o.equipo} ${o.cliente_nombre} ${o.falla} ${o.tecnico}`).includes(texto)) return false;
+            if (folio && !normalizar(o.folio).replace(/[#\s]/g, '').startsWith(folio)) return false;
+            if (equipo && !normalizar(`${o.equipo} ${o.tipo_dispositivo || ''}`).includes(equipo)) return false;
+            if (cliente && !normalizar(o.cliente_nombre).includes(cliente)) return false;
             if (motivo && m !== motivo) return false;
-            if (prioridad === 'urgente' && !esUrgente(o)) return false;
-            if (prioridad === 'normal' && esUrgente(o)) return false;
+            if (prioridad && prioridadPendiente(o) !== prioridad) return false;
             const f = o.fecha_cita ? String(o.fecha_cita).slice(0, 10) : '';
-            if (cita === 'hoy' && f !== hoy) return false;
-            if (cita === 'semana' && !(f && f >= hoy && f <= en7)) return false;
-            if (cita === 'vencidas' && !(f && f < hoy)) return false;
-            if (cita === 'sin' && f) return false;
+            if (cita === 'sin') { if (f) return false; }
+            else if (desde || hasta) {
+                if (!f) return false;
+                if (desde && f < desde) return false;
+                if (hasta && f > hasta) return false;
+            }
             return true;
         });
 
+        // Las órdenes sin cita van siempre al final
+        const sinCita = x => !x.orden.fecha_cita;
         filtradas.sort((a, b) => {
-            if (orden === 'antiguas') return String(fechaRegistroOrden(a.orden)).localeCompare(String(fechaRegistroOrden(b.orden)));
-            if (orden === 'urgentes') {
-                const u = Number(esUrgente(b.orden)) - Number(esUrgente(a.orden));
-                if (u) return u;
-            }
-            return claveCitaOrden(a.orden).localeCompare(claveCitaOrden(b.orden));
+            if (sinCita(a) !== sinCita(b)) return sinCita(a) ? 1 : -1;
+
+            const c = claveCitaOrden(a.orden).localeCompare(claveCitaOrden(b.orden));
+            return orden === 'lejana' ? -c : c;
         });
         return { todas, filtradas };
     }
@@ -2441,9 +2588,11 @@
             const f = o.fecha_cita ? String(o.fecha_cita).slice(0, 10) : '';
             const hora = o.hora_cita ? String(o.hora_cita).slice(0, 5) + (o.hora_fin ? '–' + String(o.hora_fin).slice(0, 5) : '') : '';
             const vencida = f && f < hoy;
-            const urgente = normalizar(o.prioridad).includes('urg');
+            const prio = prioridadPendiente(o);
+            const etiquetaPrio = prio === 'urgente' ? '<small class="pend-urgente">Urgente</small>'
+                : prio === 'garantia' ? '<small class="pend-garantia">Garantía</small>' : '';
             return `<tr class="order-summary-row">
-                <td><span class="folio-chip">#${esc(o.folio)}</span>${urgente ? '<small class="pend-urgente">Urgente</small>' : ''}</td>
+                <td><span class="folio-chip">#${esc(o.folio)}</span>${etiquetaPrio}</td>
                 <td><strong class="table-primary-line">${esc(o.equipo || 'Equipo')}</strong><small class="table-secondary-line">${esc(o.cliente_nombre || o.falla || '')}</small></td>
                 <td><span class="pend-motivo pend-motivo-${motivo}">${MOTIVO_PENDIENTE[motivo]}</span>${motivo !== 'sin' && o.tecnico ? `<small class="table-secondary-line">Antes: ${esc(o.tecnico)}</small>` : ''}</td>
                 <td>${f ? `<span class="${vencida ? 'pend-vencida' : ''}">${mostrarFecha(f)}</span><small class="table-secondary-line">${vencida ? 'Vencida' : esc(hora || 'Sin hora')}</small>` : '<span class="pend-sin-cita">Sin cita</span>'}</td>
@@ -2459,10 +2608,13 @@
             descripcion: 'Equipos activos sin técnico (sin asignar, con técnico eliminado o desactivado) según los filtros de la pantalla Técnicos.',
             archivo: 'RepairFlow_Pendientes_Asignar',
             filtros: [
-                ['Búsqueda', filtroTxt('pendBuscar', 'Sin búsqueda')],
+                ['Folio (empieza con)', filtroTxt('pendBuscar', 'Todos')],
+                ['Equipo / modelo', filtroTxt('pendEquipo', 'Todos')],
+                ['Cliente', filtroTxt('pendCliente', 'Todos')],
                 ['Motivo', filtroTxt('pendMotivo')],
-                ['Cita', filtroTxt('pendCita')],
-                ['Prioridad', filtroTxt('pendPrioridad')]
+                ['Cita', document.getElementById('lblFechaPend')?.textContent || 'Cita: todas'],
+                ['Prioridad', filtroTxt('pendPrioridad')],
+                ['Orden', filtroTxt('pendOrden')]
             ],
             resumen: [
                 { etiqueta: 'Equipos en el reporte', valor: filtradas.length, tipo: 'numero' },
@@ -2554,11 +2706,23 @@
     }
 
     function inicializarPendientesAdmin() {
-        document.getElementById('pendBuscar')?.addEventListener('input', () => renderPendientesAdmin(true));
-        ['pendMotivo', 'pendCita', 'pendPrioridad', 'pendOrden'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderPendientesAdmin(true)));
+        ['pendBuscar', 'pendEquipo', 'pendCliente'].forEach(id => document.getElementById(id)?.addEventListener('input', () => renderPendientesAdmin(true)));
+        ['pendMotivo', 'pendPrioridad', 'pendOrden'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderPendientesAdmin(true)));
+        // Equipo y cliente: escribir o elegir de la lista (solo de los pendientes)
+        if (window.RFCombo) {
+            window.RFCombo.attach(document.getElementById('pendEquipo'), () => listaPendientesAdmin().map(x => String(x.orden.equipo || '').trim()).filter(Boolean));
+            window.RFCombo.attach(document.getElementById('pendCliente'), () => listaPendientesAdmin().map(x => String(x.orden.cliente_nombre || '').trim()).filter(Boolean));
+        }
+        // Cita: mismo panel de fechas que las demás secciones
+        const popPend = document.getElementById('popFechaPend');
+        if (typeof window.inicializarFiltroFechaAdmin === 'function') window.inicializarFiltroFechaAdmin(popPend, () => renderPendientesAdmin(true));
         document.getElementById('btnLimpiarPendientes')?.addEventListener('click', () => {
-            ['pendBuscar', 'pendMotivo', 'pendCita', 'pendPrioridad'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            ['pendBuscar', 'pendEquipo', 'pendCliente', 'pendMotivo', 'pendPrioridad'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.value = ''; el.rfComboSync?.(); }
+            });
             const ord = document.getElementById('pendOrden'); if (ord) ord.value = 'cita';
+            window.limpiarFiltroFechaAdmin?.(popPend);
             renderPendientesAdmin(true);
         });
         document.getElementById('btnExportarPendientesAdmin')?.addEventListener('click', () => generarReporteAdmin('excel', specPendientesAdmin(), 'equipo(s)'));
@@ -2921,8 +3085,14 @@
                 const barras = [...tab.querySelectorAll('.rf-toolbar, .rf-section-filters')].filter(b => !b.closest('[hidden]'));
                 if (!leyendas.length || !barras.length) return;
                 const partes = [];
-                barras.flatMap(b => [...b.querySelectorAll('select, input[type="text"], input[type="search"], input[type="date"]')]).forEach(el => {
-                    if (el.closest('[hidden]')) return;
+                barras.flatMap(b => [...b.querySelectorAll('select, input[type="text"], input[type="search"], input[type="date"], .rf-pop-fecha')]).forEach(el => {
+                    // Panel de fecha: se toma su etiqueta (p. ej. "Alta: esta semana" o el rango aplicado)
+                    if (el.classList.contains('rf-pop-fecha')) {
+                        const txt = el.querySelector('.rf-pop-label')?.textContent.trim();
+                        if (txt) partes.push(txt);
+                        return;
+                    }
+                    if (el.closest('[hidden]') || el.closest('.rf-pop')) return;
                     if (el.tagName === 'SELECT') {
                         const txt = (el.selectedOptions[0]?.textContent || '').trim();
                         if (txt && !/^ordenar/i.test(txt)) partes.push(txt);
@@ -2935,7 +3105,7 @@
         };
         document.addEventListener('change', () => setTimeout(actualizarLeyendasFiltros, 0));
         document.addEventListener('input', () => setTimeout(actualizarLeyendasFiltros, 0));
-        document.addEventListener('click', e => { if (e.target.closest('[id^="btnLimpiar"], .nav-item, [data-vista-tecnicos]')) setTimeout(actualizarLeyendasFiltros, 50); });
+        document.addEventListener('click', e => { if (e.target.closest('[id^="btnLimpiar"], .nav-item, [data-vista-tecnicos], .rf-pop-panel')) setTimeout(actualizarLeyendasFiltros, 50); });
         setTimeout(actualizarLeyendasFiltros, 300);
 
         document.addEventListener('click', evento => {
@@ -3002,8 +3172,26 @@
         // Inventario: orden y stock bajo
         document.getElementById('ordenInventarioAdmin')?.addEventListener('change', repintarInventario);
         // Todos los filtros de Stock pasan por la misma función que usa el reporte
-        ['invEstado', 'invPeriodo', 'filtro-categoria', 'filtro-proveedor'].forEach(id => document.getElementById(id)?.addEventListener('change', repintarInventario));
-        document.getElementById('buscar-refaccion')?.addEventListener('input', repintarInventario);
+        document.getElementById('invEstado')?.addEventListener('change', repintarInventario);
+        // SKU (empieza con), equipo, categoría y proveedor: misma lógica que Resumen y Finanzas
+        if (window.RFCombo) {
+            window.RFCombo.attach(document.getElementById('invEquipo'), opcionesEquipoStockAdmin);
+            window.RFCombo.attach(document.getElementById('invCategoria'), opcionesCategoriaStockAdmin);
+            window.RFCombo.attach(document.getElementById('invProveedor'), opcionesProveedorStockAdmin);
+        }
+        ['buscar-refaccion', 'invEquipo', 'invCategoria', 'invProveedor'].forEach(id => document.getElementById(id)?.addEventListener('input', repintarInventario));
+        const popFechaInv = document.getElementById('popFechaInv');
+        if (typeof window.inicializarFiltroFechaAdmin === 'function') window.inicializarFiltroFechaAdmin(popFechaInv, repintarInventario);
+        document.getElementById('btnLimpiarFiltrosInventario')?.addEventListener('click', () => {
+            ['buscar-refaccion', 'invEquipo', 'invCategoria', 'invProveedor', 'invEstado'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.value = ''; el.rfComboSync?.(); }
+            });
+            const orden = document.getElementById('ordenInventarioAdmin');
+            if (orden) orden.value = 'categoria_asc';
+            window.limpiarFiltroFechaAdmin?.(popFechaInv);
+            repintarInventario();
+        });
         document.getElementById('btnExportarInventarioAdmin')?.addEventListener('click', exportarInventarioAdmin);
         document.getElementById('btnImprimirInventarioAdmin')?.addEventListener('click', imprimirInventarioAdmin);
         document.getElementById('btnVerStockBajoAdmin')?.addEventListener('click', abrirStockBajoAdmin);
@@ -3013,30 +3201,42 @@
         // Clientes
         document.getElementById('buscadorClientesAdmin')?.addEventListener('input', renderizarClientesAdmin);
         document.getElementById('ordenClientesAdmin')?.addEventListener('change', renderizarClientesAdmin);
-        const conectarPeriodo = (prefijo, render) => {
-            document.getElementById(`${prefijo}Periodo`)?.addEventListener('change', e => {
-                const rango = document.getElementById(`${prefijo}Rango`);
-                if (rango) rango.hidden = e.target.value !== 'rango';
-                render();
-            });
-            [`${prefijo}Desde`, `${prefijo}Hasta`].forEach(id => document.getElementById(id)?.addEventListener('change', () => render()));
-        };
-        conectarPeriodo('cli', () => renderizarClientesAdmin());
-        conectarPeriodo('prov', () => renderizarProveedoresAdmin());
+        // Buscador: escribir nombre, teléfono o correo, o elegir de la lista (que muestra esos datos)
+        if (window.RFCombo) window.RFCombo.attach(document.getElementById('buscadorClientesAdmin'), opcionesBuscadorClientesAdmin, { detalleAbajo: true });
+        // Visitas: misma lógica de fechas que las demás pestañas
+        const popFechaCli = document.getElementById('popFechaCli');
+        if (typeof window.inicializarFiltroFechaAdmin === 'function') window.inicializarFiltroFechaAdmin(popFechaCli, () => renderizarClientesAdmin());
         ['cliTipo', 'cliEquipo'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderizarClientesAdmin()));
-        ['provCategoria', 'provEstado'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderizarProveedoresAdmin()));
-        const limpiar = (ids, prefijo, render) => {
-            ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = el.tagName === 'SELECT' ? (el.options[0]?.value || '') : ''; });
-            const rango = document.getElementById(`${prefijo}Rango`); if (rango) rango.hidden = true;
-            // Clientes vuelve a su periodo corto por defecto
-            const cliPeriodo = document.getElementById('cliPeriodo');
-            if (prefijo === 'cli' && cliPeriodo) cliPeriodo.value = 'semana';
-            render();
-        };
-        document.getElementById('btnLimpiarFiltrosClientes')?.addEventListener('click', () =>
-            limpiar(['buscadorClientesAdmin', 'cliPeriodo', 'cliDesde', 'cliHasta', 'cliTipo', 'cliEquipo', 'ordenClientesAdmin'], 'cli', () => renderizarClientesAdmin()));
-        document.getElementById('btnLimpiarFiltrosProveedores')?.addEventListener('click', () =>
-            limpiar(['buscadorProveedoresAdmin', 'provCategoria', 'provEstado', 'provPeriodo', 'provDesde', 'provHasta', 'ordenProveedoresAdmin'], 'prov', () => renderizarProveedoresAdmin()));
+        // Proveedores: proveedor y categoría con lista y búsqueda, estado como Stock y fecha de alta como las demás pestañas
+        document.getElementById('provEstado')?.addEventListener('change', () => renderizarProveedoresAdmin());
+        if (window.RFCombo) {
+            window.RFCombo.attach(document.getElementById('buscadorProveedoresAdmin'), opcionesProveedoresTablaAdmin);
+            window.RFCombo.attach(document.getElementById('provCategoria'), opcionesCategoriaStockAdmin);
+        }
+        document.getElementById('provCategoria')?.addEventListener('input', () => renderizarProveedoresAdmin());
+        const popFechaProv = document.getElementById('popFechaProv');
+        if (typeof window.inicializarFiltroFechaAdmin === 'function') window.inicializarFiltroFechaAdmin(popFechaProv, () => renderizarProveedoresAdmin());
+        document.getElementById('btnLimpiarFiltrosClientes')?.addEventListener('click', () => {
+            ['buscadorClientesAdmin', 'cliTipo', 'cliEquipo', 'ordenClientesAdmin'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.value = el.tagName === 'SELECT' ? (el.options[0]?.value || '') : '';
+                el.rfComboSync?.();
+            });
+            // Visitas vuelve a su periodo por defecto (Esta semana)
+            window.limpiarFiltroFechaAdmin?.(popFechaCli);
+            renderizarClientesAdmin();
+        });
+        document.getElementById('btnLimpiarFiltrosProveedores')?.addEventListener('click', () => {
+            ['buscadorProveedoresAdmin', 'provCategoria', 'provEstado', 'ordenProveedoresAdmin'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.value = el.tagName === 'SELECT' ? (el.options[0]?.value || '') : '';
+                el.rfComboSync?.();
+            });
+            window.limpiarFiltroFechaAdmin?.(popFechaProv);
+            renderizarProveedoresAdmin();
+        });
         document.getElementById('btnImprimirClientesAdmin')?.addEventListener('click', imprimirClientesAdmin);
         document.getElementById('btnExportarClientesAdmin')?.addEventListener('click', exportarClientesExcelAdmin);
         document.getElementById('btnImprimirHistorialClienteAdmin')?.addEventListener('click', imprimirHistorialClienteAdmin);
@@ -3107,14 +3307,55 @@
             window.repairflowResetPagina('admin-technicians');
             renderGestionTecnicos();
         });
-        document.getElementById('filtroEstadoTecnicosAdmin')?.addEventListener('change', renderGestionTecnicos);
+        ['filtroEstadoTecnicosAdmin', 'filtroRolTecnicosAdmin'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderGestionTecnicos()));
+        // Buscador: escribir nombre o correo, o elegir de la lista (nombre arriba, correo y puesto abajo)
+        if (window.RFCombo) window.RFCombo.attach(document.getElementById('buscadorTecnicosAdmin'), () => {
+            const estado = document.getElementById('filtroEstadoTecnicosAdmin')?.value || '';
+            const rol = document.getElementById('filtroRolTecnicosAdmin')?.value || '';
+            return construirTecnicosMetricas(estado === 'eliminado')
+                .filter(t => (!rol || normalizar(t.rol) === rol)
+                    && (estado === 'eliminado' ? t.eliminado : !estado || (estado === 'activo' ? t.activo : !t.activo)))
+                .map(t => ({ valor: t.nombre, detalle: [t.correo || 'Sin correo', t.rol].join(' · ') }));
+        }, { detalleAbajo: true });
+        document.getElementById('btnLimpiarFiltrosPersonal')?.addEventListener('click', () => {
+            ['buscadorTecnicosAdmin', 'filtroRolTecnicosAdmin', 'filtroEstadoTecnicosAdmin', 'ordenPersonalAdmin'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.value = el.tagName === 'SELECT' ? (el.options[0]?.value || '') : '';
+                el.rfComboSync?.();
+            });
+            renderGestionTecnicos();
+        });
         document.getElementById('btnExportarPersonalAdmin')?.addEventListener('click', exportarPersonalFiltradoAdmin);
         document.getElementById('btnImprimirPersonalAdmin')?.addEventListener('click', imprimirPersonalFiltradoAdmin);
 
         // Carga de trabajo: búsqueda y filtros aplicados al listado.
-        document.getElementById('filtroCargaBusqueda')?.addEventListener('input', () => cargarCargaTrabajoActiva(true));
-        document.getElementById('filtroCargaTecnico')?.addEventListener('change', () => cargarCargaTrabajoActiva(true));
-        document.getElementById('filtroCargaEstatus')?.addEventListener('change', () => cargarCargaTrabajoActiva(true));
+        ['filtroCargaBusqueda', 'filtroCargaEquipo', 'filtroCargaTecnico'].forEach(id =>
+            document.getElementById(id)?.addEventListener('input', () => cargarCargaTrabajoActiva(true)));
+        // Equipo y técnico: escribir o elegir de la lista (solo órdenes que están en el taller)
+        if (window.RFCombo) {
+            window.RFCombo.attach(document.getElementById('filtroCargaEquipo'), () =>
+                obtenerOrdenesBase().filter(ordenActivaEnTaller).map(o => String(o.equipo || '').trim()).filter(Boolean));
+            window.RFCombo.attach(document.getElementById('filtroCargaTecnico'), () => {
+                const rol = document.getElementById('filtroCargaRol')?.value || '';
+                const nombres = obtenerOrdenesBase().filter(ordenActivaEnTaller).map(o => String(o.tecnico || '').trim() || 'Sin asignar');
+                const conCuenta = construirTecnicosMetricas().filter(t => t.activo).map(t => t.nombre);
+                // Con puesto elegido, la lista solo ofrece técnicos o solo ingenieros.
+                // Cada opción dice abajo si es técnico o ingeniero.
+                const puesto = n => {
+                    if (normalizar(n) === 'sin asignar') return 'Órdenes sin técnico';
+                    const r = rolDeTecnicoOrden(n);
+                    return r === 'ingeniero' ? 'Ingeniero' : r === 'tecnico' ? 'Técnico' : 'Cuenta eliminada';
+                };
+                // Los eliminados (sin cuenta) no se ofrecen en la lista
+                return [...new Set([...conCuenta, ...nombres])]
+                    .filter(n => normalizar(n) === 'sin asignar' || rolDeTecnicoOrden(n))
+                    .filter(n => !rol || rolDeTecnicoOrden(n) === rol)
+                    .sort((a, b) => a.localeCompare(b, 'es'))
+                    .map(n => ({ valor: n, detalle: puesto(n) }));
+            }, { detalleAbajo: true });
+        }
+        ['filtroCargaEstatus', 'filtroCargaRol'].forEach(id => document.getElementById(id)?.addEventListener('change', () => cargarCargaTrabajoActiva(true)));
         document.querySelectorAll('[data-vista-tecnicos]').forEach(boton => {
             boton.addEventListener('click', () => mostrarVistaTecnicosAdmin(boton.dataset.vistaTecnicos));
         });
@@ -3122,9 +3363,9 @@
         document.getElementById('btnExportarCargaAdmin')?.addEventListener('click', exportarCargaFiltradaAdmin);
         document.getElementById('btnImprimirCargaAdmin')?.addEventListener('click', imprimirCargaFiltradaAdmin);
         document.getElementById('btnLimpiarFiltrosCarga')?.addEventListener('click', () => {
-            ['filtroCargaBusqueda', 'filtroCargaTecnico', 'filtroCargaEstatus'].forEach(id => {
+            ['filtroCargaBusqueda', 'filtroCargaEquipo', 'filtroCargaTecnico', 'filtroCargaRol', 'filtroCargaEstatus'].forEach(id => {
                 const control = document.getElementById(id);
-                if (control) control.value = '';
+                if (control) { control.value = ''; control.rfComboSync?.(); }
             });
             cargarCargaTrabajoActiva();
         });

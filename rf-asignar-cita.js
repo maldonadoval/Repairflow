@@ -29,9 +29,24 @@
 #racModal .agenda-slot { border:1px solid #bfdbfe; border-radius:7px; background:#eff6ff; color:#1e40af; padding:7px 4px; font:inherit; font-size:.72rem; font-weight:700; cursor:pointer; }
 #racModal .agenda-slot:hover, #racModal .agenda-slot.selected { background:#2563eb; border-color:#2563eb; color:#fff; }
 #racModal .agenda-slot:disabled { background:#f1f5f9; border-color:#e2e8f0; color:#94a3b8; cursor:not-allowed; text-decoration:line-through; }
+.rf-linea-dia { grid-column:1/-1; display:flex; flex-direction:column; gap:5px; }
+.rf-seg { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; box-sizing:border-box; padding:7px 12px; border-radius:8px; font:inherit; font-size:.78rem; text-align:left; }
+.rf-seg b { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700; }
+.rf-seg small { font-size:.7rem; white-space:nowrap; }
+.rf-seg-libre { border:1px solid #bae6fd; background:#e0f2fe; color:#0369a1; font-weight:600; cursor:pointer; }
+.rf-seg-libre:hover { background:#d4edfc; border-color:#7dd3fc; }
+.rf-seg-libre.activo { background:#e0f2fe; border-color:#38bdf8; box-shadow:inset 0 0 0 1px #38bdf8; color:#0369a1; }
+.rf-seg-libre small { color:#0284c7; font-weight:500; }
+.rf-seg-cita { background:#f1f5f9; border:1px solid #e2e8f0; border-left:3px solid #94a3b8; color:#475569; }
+.rf-seg-cita small { color:#94a3b8; }
+.rf-seg-pasado { background:#f8fafc; border:1px solid #f1f5f9; color:#94a3b8; }
 #racModal .agenda-empty-preview { color:#64748b; text-align:center; padding:16px; font-size:.8rem; }
 #racModal .selector-filtros { display:none; }
-#racModal .modo-resumen .selector-filtros { display:grid; grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+#racModal .modo-resumen .selector-filtros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+#racModal .rac-buscar-grupo { display:none; }
+#racModal .modo-resumen .rac-dia { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+#racModal .modo-resumen .rac-buscar-grupo { display:block; }
+#racModal .rac-buscar-grupo label.selector-filtro-buscar { display:flex !important; align-items:center; gap:7px; height:36px; box-sizing:border-box; margin:0; padding:0 10px; font-weight:400; text-transform:none; letter-spacing:0; }
 #racModal .modo-resumen .agenda-horas-libres, #racModal .modo-resumen .selector-tip-horas { display:none; }
 #racModal .selector-filtros select, #racModal .selector-filtro-buscar { height:34px; border:1px solid #e2e8f0; border-radius:9px; background:#fff; font:inherit; font-size:.78rem; color:#334155; padding:0 8px; min-width:0; }
 #racModal .selector-filtro-buscar { display:flex; align-items:center; gap:7px; color:#94a3b8; }
@@ -65,7 +80,7 @@
 #racModal .btn-custom-primary { background:#2563eb; color:#fff; border:none; font:inherit; font-size:.81rem; font-weight:600; padding:8px 15px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 6px rgba(37,99,235,.22); }
 #racModal .btn-custom-primary:hover:not(:disabled) { background:#1d4ed8; }
 #racModal .btn-custom-primary:disabled { opacity:.5; cursor:not-allowed; box-shadow:none; }
-@media (max-width:900px) { #racModal .modo-resumen .selector-filtros { grid-template-columns:repeat(2,minmax(0,1fr)); } #racModal .selector-filtro-buscar { grid-column:1/-1; } }
+@media (max-width:640px) { #racModal .modo-resumen .rac-dia { grid-template-columns:minmax(0,1fr) !important; } }
 @media (max-width:640px) {
   #racModal .agenda-slot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   #racModal .agenda-picker-controls, #racModal .rac-dia { grid-template-columns:minmax(0,220px); }
@@ -93,23 +108,22 @@
           <select id="racTecnico" class="form-control-custom"><option value="">Selecciona un ingeniero...</option></select></div>
         <div class="form-group-custom"><label for="racFecha">Día</label>
           <input type="date" id="racFecha" class="form-control-custom"></div>
+        <!-- Buscador a lado del día (mitad y mitad); solo mientras se elige ingeniero -->
+        <div class="form-group-custom rac-buscar-grupo"><label for="racBuscar">Ingeniero / técnico</label>
+          <label class="selector-filtro-buscar"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="racBuscar" placeholder="Buscar ingeniero/técnico..." autocomplete="off"></label></div>
       </div>
       <div class="selector-filtros">
-        <label class="selector-filtro-buscar"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="racBuscar" placeholder="Buscar ingeniero..." autocomplete="off"></label>
         <select id="racRol" aria-label="Rol"><option value="">Todos los roles</option><option value="ingeniero">Solo ingenieros</option><option value="tecnico">Solo técnicos</option></select>
-        <select id="racTurno" aria-label="Turno"><option value="">Todo el día</option><option value="manana">Mañana (9–13)</option><option value="tarde">Tarde (13–19)</option></select>
-        <select id="racDur" aria-label="Tiempo que necesitas"><option value="0">Duración</option><option value="30">Necesito 30 min</option><option value="45">Necesito 45 min</option><option value="60">Necesito 1 h</option><option value="90">Necesito 1 h 30</option><option value="120">Necesito 2 h</option><option value="180">Necesito 3 h</option></select>
+        <select id="racTurno" aria-label="Turno"><option value="">Cualquier horario</option><option value="manana">Mañana (9–13)</option><option value="tarde">Tarde (13–19)</option></select>
         <select id="racOrden" aria-label="Ordenar"><option value="libre">Más libres</option><option value="pronto">Libre más pronto</option><option value="nombre">Nombre A–Z</option></select>
       </div>
-      <p class="selector-tip-horas">Toca un bloque para usarlo como inicio, o escribe la hora exacta abajo. Puedes ajustar el inicio y el fin libremente.</p>
+      <p class="selector-tip-horas">Toca un espacio libre (azul) para empezar ahí, o escribe la hora exacta abajo. Puedes ajustar el inicio y el fin libremente.</p>
       <div id="racHorarios" class="agenda-slot-grid" aria-live="polite"></div>
       <div class="agenda-picker-controls agenda-horas-libres">
         <div class="form-group-custom"><label for="racIni">Hora de inicio</label><input type="time" id="racIni" class="form-control-custom" min="09:00" max="18:55" step="300"></div>
         <div class="form-group-custom"><label for="racFin">Hora de fin</label><input type="time" id="racFin" class="form-control-custom" min="09:05" max="19:00" step="300"></div>
         <div><small id="racTexto" class="agenda-picker-summary">Elige la hora de inicio.</small></div>
       </div>
-      <div class="rf-dur-fila" id="racDuraciones"><span>Duración</span></div>
-      <div class="rf-huecos-fila"><span class="rf-fila-tit">Libre ese día</span><span id="racHuecos"></span></div>
       <div class="rac-acciones">
         <button type="button" class="btn-custom-secondary" data-rac-cerrar>Cancelar</button>
         <button type="button" class="btn-custom-primary" id="racConfirmar" disabled><i class="fa-solid fa-check"></i> <span id="racConfirmarTxt">Usar horario</span></button>
@@ -156,7 +170,7 @@
         return S.ordenes.filter(o => activaEnFecha(o, tec, fecha) && o.hora_cita).map(o => {
             const ini = aMin(o.hora_cita); let fin = o.hora_fin ? aMin(o.hora_fin) : ini + 60;
             if (!(fin > ini)) fin = ini + 60;
-            return { ini, fin };
+            return { ini, fin, folio: o.folio, equipo: o.equipo || o.modelo || o.tipo_dispositivo || '' };
         });
     }
     function huecosLibres(tec, fecha) {
@@ -183,7 +197,7 @@
         if (!fecha) { cont.innerHTML = '<div class="agenda-empty-preview" style="grid-column:1/-1;">Selecciona un día para consultar la agenda.</div>'; validar(); return; }
         if (!tecnico) {
             const fBuscar = norm($('racBuscar').value), fRol = $('racRol').value, fTurno = $('racTurno').value;
-            const fDur = Number($('racDur').value || 0), fOrden = $('racOrden').value || 'libre';
+            const fDur = 0, fOrden = $('racOrden').value || 'libre';
             const [vIni, vFin] = fTurno === 'manana' ? [9 * 60, 13 * 60] : (fTurno === 'tarde' ? [13 * 60, 19 * 60] : [INI, FIN]);
             const durMin = Math.max(fDur, A().DUR_MIN || 10);
             const filtrando = Boolean(fTurno || fDur);
@@ -229,14 +243,11 @@
         }
         const tecSel = S.tecnicos.find(t => t.nombre === tecnico);
         const ocup = resumen(fecha).find(f => f.tec.nombre === tecnico);
-        const ahora = new Date();
-        cont.innerHTML = `<div class="selector-tec-elegido"><button type="button" class="selector-volver" data-volver-resumen><i class="fa-solid fa-arrow-left"></i> Ver todos</button><span><b>${tecSel && esIng(tecSel) ? 'Ing.' : 'Téc.'} ${esc(tecnico)}</b> · ${ocup ? Math.round(ocup.ocupacion * 100) : 0}% ocupado</span></div>` + HORAS_INI.map(hora => {
-            const mi = aMin(hora);
-            const libre = HORAS_FIN.some(fin => aMin(fin) > mi && !choque(tecnico, fecha, hora, fin));
-            const pasada = fecha === isoHoy() && mi < ahora.getHours() * 60 + ahora.getMinutes();
-            const ocupado = !libre || pasada;
-            return `<button type="button" class="agenda-slot ${hora === S.horaIni ? 'selected' : ''}" data-agenda-hora="${hora}" ${ocupado ? 'disabled' : ''} ${pasada ? 'title="Esta hora ya pasó"' : (ocupado ? 'title="No hay duración disponible para este inicio"' : '')}>${hora}${pasada ? '' : (ocupado ? ' · Ocupado' : '')}</button>`;
-        }).join('');
+        // Línea del día: espacios libres reales al minuto (no bloques fijos de 15 min)
+        const hoy = isoHoy(), ahora = new Date();
+        const desde = fecha < hoy ? FIN : (fecha === hoy ? Math.ceil((ahora.getHours() * 60 + ahora.getMinutes()) / 5) * 5 : INI);
+        cont.innerHTML = `<div class="selector-tec-elegido"><button type="button" class="selector-volver" data-volver-resumen><i class="fa-solid fa-arrow-left"></i> Ver todos</button><span><b>${tecSel && esIng(tecSel) ? 'Ing.' : 'Téc.'} ${esc(tecnico)}</b> · ${ocup ? Math.round(ocup.ocupacion * 100) : 0}% ocupado</span></div>`
+            + A().lineaDia(bloques(tecnico, fecha), huecosLibres(tecnico, fecha), { desde, horaSel: S.horaIni });
         validar();
     }
 
@@ -285,13 +296,8 @@
     }
 
     function pintarAyudas() {
-        const durs = $('racDuraciones');
-        if (durs && !durs.dataset.listo) { durs.dataset.listo = '1'; durs.insertAdjacentHTML('beforeend', A().chipsDuracion()); }
-        const ini = aMin($('racIni').value), fin = aMin($('racFin').value);
-        const dur = ini !== null && fin !== null ? fin - ini : null;
-        durs.querySelectorAll('[data-rf-dur]').forEach(c => c.classList.toggle('activo', Number(c.dataset.rfDur) === dur));
         const tecnico = $('racTecnico').value, fecha = $('racFecha').value;
-        $('racHuecos').innerHTML = tecnico && fecha ? A().chipsHuecos(huecosLibres(tecnico, fecha)) : '<span class="rf-huecos-vacio">Elige un ingeniero para ver sus espacios libres.</span>';
+        if ($('racHuecos')) $('racHuecos').innerHTML = tecnico && fecha ? A().chipsHuecos(huecosLibres(tecnico, fecha)) : '<span class="rf-huecos-vacio">Elige un ingeniero para ver sus espacios libres.</span>';
     }
 
     function cerrar(resultado) {
@@ -322,7 +328,8 @@
                 $('racTecnico').value = elegir.dataset.elegirTecnico;
                 S.horaIni = elegir.dataset.sugerirIni || '';
                 $('racFin').value = '';
-                const d = Number($('racDur').value || 0);
+                // Al reasignar se conserva la duración original de la cita
+                const d = S.dur || 0;
                 if (S.horaIni && d) $('racFin').value = sumar(S.horaIni, d);
                 actualizarFin(); render(); return;
             }
@@ -334,7 +341,7 @@
         });
         $('racTecnico').addEventListener('change', () => { S.horaIni = ''; actualizarFin(); render(); });
         $('racFecha').addEventListener('change', () => { S.horaIni = ''; actualizarFin(); render(); });
-        ['racBuscar', 'racRol', 'racTurno', 'racDur', 'racOrden'].forEach(id => $(id).addEventListener(id === 'racBuscar' ? 'input' : 'change', () => { S.pagina = 0; render(); }));
+        ['racBuscar', 'racRol', 'racTurno', 'racOrden'].forEach(id => $(id).addEventListener(id === 'racBuscar' ? 'input' : 'change', () => { S.pagina = 0; render(); }));
         $('racFin').addEventListener('input', validar);
         $('racFin').addEventListener('change', validar);
         $('racIni').addEventListener('change', e => { S.horaIni = e.target.value || ''; actualizarFin(); render(); });
@@ -363,7 +370,7 @@
         $('racFecha').min = hoy;
         $('racFecha').value = opciones.fecha && opciones.fecha >= hoy ? opciones.fecha : hoy;
         ['racBuscar', 'racRol', 'racTurno'].forEach(id => { $(id).value = ''; });
-        $('racDur').value = String(opciones.duracion && [30, 45, 60, 90, 120, 180].includes(opciones.duracion) ? opciones.duracion : 0);
+        S.dur = opciones.duracion > 0 ? opciones.duracion : 0;
         $('racOrden').value = 'libre';
         $('racFin').value = sel.value ? (opciones.fin || '') : '';
         if (!sel.value) S.horaIni = '';
