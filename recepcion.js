@@ -137,8 +137,11 @@ function fechaRegistroISO(orden) {
     return String(cruda).slice(0, 10);
 }
 
+// Días esperando a que lo recojan: desde que el técnico lo terminó (historial);
+// si no hay ese registro, desde la cita o el ingreso. Cuenta para rezagados (15) y almacenaje (30).
 function calcularDiasEnEspera(orden) {
-    const soloFecha = String(orden.fecha_cita || orden.fecha || orden.created_at || '').slice(0, 10);
+    const listo = (typeof fechasEntregasRecep !== 'undefined') ? fechasEntregasRecep.get(String(orden.folio))?.listo : '';
+    const soloFecha = String(listo || orden.fecha_cita || orden.fecha || orden.created_at || '').slice(0, 10);
     if (!soloFecha) return 0;
 
     const [anio, mes, dia] = soloFecha.split('-').map(Number);
@@ -784,9 +787,13 @@ function conectarEventos() {
     // Búsquedas / filtros
     document.getElementById('buscadorPendientes')?.addEventListener('input', renderizarPendientes);
     document.getElementById('entregasFolio')?.addEventListener('input', renderizarPendientes);
+    // Fecha de ingreso: mismo panel que el resto del sistema (atajos, rango y "Limpiar fecha")
+    const popEntregas = document.getElementById('popFechaEntregas');
+    window.RFFechaPop?.init(popEntregas, () => { renderizarPendientes(); setTimeout(actualizarLeyendasRecepcion, 0); });
     document.getElementById('btnLimpiarEntregas')?.addEventListener('click', () => {
         ['entregasFolio', 'buscadorPendientes'].forEach(id => { const el = document.getElementById(id); if (el) { el.value = ''; el.rfComboSync?.(); } });
         const estado = document.getElementById('filtroResguardoEntregas'); if (estado) estado.value = 'todos';
+        if (popEntregas) window.RFFechaPop?.limpiar(popEntregas);
         renderizarPendientes();
         setTimeout(actualizarLeyendasRecepcion, 0);
     });
@@ -1751,11 +1758,57 @@ function inicializarModalStockBajo() {
 async function cargarEquiposListos() {
     await asegurarOrdenes();
     renderizarPendientes();
+    // Fechas de listo / resguardo / entrega para el filtro de fecha
+    await cargarFechasEntregasRecep();
+    renderizarPendientes(false);
 }
 
 // Lista de Entregas y almacén con los filtros de la pantalla (tabla, métricas y reportes)
 // Equipos del estado elegido: Todos (listos + resguardo), Rezagados (listos con +15 días), Resguardo o Entregado
 function baseEntregasRecep() {
+    const { desde, hasta } = window.RFFechaPop?.rango(document.getElementById('popFechaEntregas')) || { desde: '', hasta: '' };
+    if (!desde && !hasta) return baseEntregasPorEstadoRecep();
+    // Fecha en que salió del taller: quedó listo, pasó a resguardo o se entregó (según su estado)
+    return baseEntregasPorEstadoRecep().filter(o => {
+        const fecha = fechaSalidaTallerRecep(o);
+        return fecha && (!desde || fecha >= desde) && (!hasta || fecha <= hasta);
+    });
+}
+
+// Fechas del historial: cuándo quedó listo, cuándo pasó a resguardo y cuándo se entregó cada folio
+let fechasEntregasRecep = new Map();
+let fechasEntregasCargadas = false;
+async function cargarFechasEntregasRecep() {
+    if (typeof supabaseClient === 'undefined') return;
+    const folios = listaOrdenesRecep
+        .filter(o => esOrdenListaParaEntrega(o) || esOrdenResguardo(o) || esOrdenEntregadaRecep(o))
+        .map(o => String(o.folio));
+    const mapa = new Map();
+    for (let i = 0; i < folios.length; i += 150) {
+        const { data, error } = await supabaseClient.from('historial_orden')
+            .select('folio,accion,created_at')
+            .in('folio', folios.slice(i, i + 150))
+            .or('accion.ilike.Estatus: Listo%,accion.eq.Reparación terminada,accion.ilike.%Resguardo%,accion.ilike.Orden Entregada%')
+            .order('id');
+        if (error) { console.warn('Fechas de entregas:', error.message); return; }
+        (data || []).forEach(h => {
+            const tipo = /entregada/i.test(h.accion) ? 'entregado' : (/resguardo/i.test(h.accion) ? 'resguardo' : 'listo');
+            const fila = mapa.get(String(h.folio)) || {};
+            fila[tipo] = formatearFechaLocalISORecep(new Date(h.created_at)); // la más reciente gana
+            mapa.set(String(h.folio), fila);
+        });
+    }
+    fechasEntregasRecep = mapa;
+    fechasEntregasCargadas = true;
+}
+function fechaSalidaTallerRecep(o) {
+    const f = fechasEntregasRecep.get(String(o.folio)) || {};
+    if (esOrdenEntregadaRecep(o)) return f.entregado || f.listo || fechaRegistroISO(o);
+    if (esOrdenResguardo(o)) return f.resguardo || f.listo || fechaRegistroISO(o);
+    return f.listo || fechaRegistroISO(o);
+}
+
+function baseEntregasPorEstadoRecep() {
     const filtro = document.getElementById('filtroResguardoEntregas')?.value || 'todos';
     const listos = listaOrdenesRecep.filter(o => esOrdenListaParaEntrega(o) && !esOrdenEntregadaRecep(o) && !esOrdenResguardo(o));
     if (filtro === 'rezagados') return listos.filter(o => calcularDiasEnEspera(o) >= 15);
@@ -1814,6 +1867,7 @@ function specEntregasRecepcion() {
         archivo: 'RepairFlow_Entregas',
         filtros: [
             ['Estado', filtro('filtroResguardoEntregas')],
+            ['Fecha (listo / resguardo / entrega)', document.querySelector('#popFechaEntregas .rf-pop-label')?.textContent.trim() || 'Todo el historial'],
             ['Folio (empieza con)', filtro('entregasFolio', 'Todos')],
             ['Cliente / equipo', filtro('buscadorPendientes', 'Todos')]
         ],
@@ -1900,7 +1954,7 @@ function renderizarPendientes(reiniciarVista = true) {
         const esResguardo = esOrdenResguardo(orden);
         const badgePrio = renderBadgePrioridadRecep(orden.prioridad);
 
-        let badgeTiempo = `<span class="badge-success">${dias} día${dias === 1 ? '' : 's'}</span>`;
+        let badgeTiempo = `<span class="badge-success">${dias === 0 ? 'Listo hoy' : `${dias} día${dias === 1 ? '' : 's'}`}</span>`;
         if (dias >= 30) {
             badgeTiempo = `<span class="badge-danger"><i class="fa-solid fa-clock"></i> ${dias} días • Almacenaje</span>`;
         } else if (dias >= 15) {
@@ -3358,15 +3412,27 @@ document.addEventListener('DOMContentLoaded', () => {
         // Foto de los horarios antes de releer, para avisar qué movió el ingeniero
         const huella = o => [o.tecnico, o.fecha_cita, String(o.hora_cita || '').slice(0, 5), String(o.hora_fin || '').slice(0, 5)].join('|');
         const antes = new Map(listaOrdenesRecep.map(o => [String(o.id), huella(o)]));
+        const esperaba = new Set(listaOrdenesRecep.filter(o => normalizarTexto(o.estatus) === 'esperando pieza').map(o => String(o.id)));
+        const habiaOrdenes = listaOrdenesRecep.length > 0;
         await asegurarOrdenes(true);
+        // Aviso cuando un ingeniero pide una pieza nueva
+        const nuevas = habiaOrdenes ? listaOrdenesRecep.filter(o => normalizarTexto(o.estatus) === 'esperando pieza' && !esperaba.has(String(o.id))) : [];
+        if (nuevas.length) {
+            const o = nuevas[0];
+            mostrarToastRecepcion('Nueva solicitud de pieza',
+                `${o.tecnico || 'Un técnico'} pidió pieza para #${o.folio}${o.equipo ? ' · ' + o.equipo : ''}${nuevas.length > 1 ? ` (+${nuevas.length - 1} más)` : ''}. Revísala en Solicitudes.`);
+        }
+        if (fechasEntregasCargadas) await cargarFechasEntregasRecep();
+        // Repinta todas las pestañas con los datos nuevos (filtros y página actual se conservan)
+        const reiniciarPagina = window.repairflowResetPagina;
+        window.repairflowResetPagina = () => {};
+        try { renderizarTodo(); } finally { window.repairflowResetPagina = reiniciarPagina; }
+        if (document.getElementById('tab-inventario')?.classList.contains('active') && typeof cargarStockRecepcion === 'function') cargarStockRecepcion();
         const movidas = antes.size ? listaOrdenesRecep.filter(o => antes.has(String(o.id)) && antes.get(String(o.id)) !== huella(o) && o.hora_cita) : [];
         if (movidas.length && String(citaReprogramarRecep?.id || '') !== String(movidas[0].id)) {
             const o = movidas[0];
             mostrarToastRecepcion('Agenda actualizada',
                 `${o.tecnico || 'Un técnico'} · #${o.folio} ahora el ${fechaOrdenISO(o)} de ${String(o.hora_cita).slice(0, 5)} a ${String(o.hora_fin || '').slice(0, 5)}${movidas.length > 1 ? ` (+${movidas.length - 1} cambio(s) más)` : ''}.`);
-        }
-        if (document.getElementById('tab-agenda')?.classList.contains('active')) {
-            renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
         }
         const selector = document.getElementById('modalAgendaRecepcion');
         if (selector && selector.style.display === 'flex') renderizarSelectorAgendaRecepcion();

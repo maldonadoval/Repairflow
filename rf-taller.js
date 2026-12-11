@@ -13,7 +13,7 @@
         LISTO: 'Listo para entrega'
     };
     const ETAPA = { [E.DIAG]: 2, [E.ESPERA]: 2, [E.REPAR]: 3, [E.LISTO]: 5 };
-    const ACC = { SOLICITUD: 'Solicitud de pieza', ENTREGADA: 'Pieza entregada', RECHAZO: 'Solicitud rechazada' };
+    const ACC = { SOLICITUD: 'Solicitud de pieza', ENTREGADA: 'Pieza entregada', RECHAZO: 'Solicitud rechazada', INICIO: 'Reparación iniciada' };
 
     const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -147,7 +147,7 @@
         const lista = [...new Set((folios || []).map(String))];
         if (!lista.length || typeof supabaseClient === 'undefined') return {};
         const { data } = await supabaseClient.from('historial_orden').select('*')
-            .in('folio', lista).in('accion', [ACC.SOLICITUD, ACC.ENTREGADA, ACC.RECHAZO])
+            .in('folio', lista).in('accion', [ACC.SOLICITUD, ACC.ENTREGADA, ACC.RECHAZO, ACC.INICIO])
             .order('created_at', { ascending: false });
         const res = {};
         (data || []).forEach(r => { if (!res[r.folio]) res[r.folio] = parsear(r); });
@@ -360,14 +360,21 @@
             const pedido = movimiento && movimiento.accion === ACC.SOLICITUD ? `${movimiento.cant}x ${esc(movimiento.nombre)}` : 'tu pieza';
             return `<div class="rft-flujo"><span class="rft-nota info"><i class="fa-solid fa-hourglass-half"></i> Esperando que recepción te entregue ${pedido}.</span></div>`;
         }
-        if (movimiento && movimiento.accion === ACC.RECHAZO && !es(orden, E.REPAR)) {
+        if (movimiento && movimiento.accion === ACC.RECHAZO) {
             nota = `<span class="rft-nota aviso"><i class="fa-solid fa-circle-exclamation"></i> Recepción rechazó ${esc(movimiento.nombre)}: ${esc(movimiento.motivo || 'sin motivo')}</span>`;
         }
-        const enRep = es(orden, E.REPAR);
+        // Solo cuenta como "en reparación" si el técnico lo decidió: reparó sin pieza o recibió su pieza.
+        // Si el estatus dice En reparación pero no hay ninguna de esas dos acciones, debe elegir primero.
+        const decidio = Boolean(movimiento && [ACC.INICIO, ACC.ENTREGADA].includes(movimiento.accion));
+        const enRep = es(orden, E.REPAR) && decidio;
+        if (enRep) nota += `<span class="rft-nota info"><i class="fa-solid fa-screwdriver-wrench"></i> Ya está en reparación. Si necesitas una pieza, pídela; cuando acabes, marca Terminé.</span>`;
+        else if (!movimiento || movimiento.accion !== ACC.RECHAZO) nota += `<span class="rft-nota aviso"><i class="fa-solid fa-circle-question"></i> Indica si necesitas pieza o si la reparas sin pieza. "Terminé" se activa después.</span>`;
+        // "Terminé" bloqueado hasta que el técnico elija pedir pieza (y la reciba) o reparar sin pieza
+        const bloqueo = enRep ? '' : ' disabled title="Primero elige Pedir pieza o Reparar sin pieza"';
         return `<div class="rft-flujo">${nota}
             <button type="button" class="rft-btn" data-rft="pedir" data-folio="${f}"><i class="fa-solid fa-screwdriver-wrench"></i> Pedir pieza</button>
             ${enRep ? '' : `<button type="button" class="rft-btn" data-rft="sinpieza" data-folio="${f}"><i class="fa-solid fa-play"></i> Reparar sin pieza</button>`}
-            <button type="button" class="rft-btn primario" data-rft="termine" data-folio="${f}"><i class="fa-solid fa-flag-checkered"></i> Terminé</button>
+            <button type="button" class="rft-btn primario" data-rft="termine" data-folio="${f}"${bloqueo}><i class="fa-solid fa-flag-checkered"></i> Terminé</button>
         </div>`;
     }
 

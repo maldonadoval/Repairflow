@@ -825,6 +825,9 @@
       .hero-container.rf-fit table.table-cards tbody { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
       .hero-container.rf-fit table.table-cards tr { padding: 11px 13px; }
       body:has(.hero-container.rf-fit) footer { flex: none; padding: 6px 20px; }
+      /* Página llena: las filas se reparten el alto para no dejar espacio en blanco (clase de repairflowPaginar) */
+      .rf-fit .rf-filas-llenas:not(:has(tr:not([hidden]) > td[colspan])) > table { height: 100%; }
+      .rf-fit .rf-filas-llenas > table > thead > tr { height: 1px; }
     }
     /* ---------- Mi calendario (agenda de día, vertical y compacta) ---------- */
     .mi-agenda-card { padding-bottom: 10px; }
@@ -886,7 +889,7 @@
     .tec-orders-table .status-badge { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: middle; }
     .tec-orders-table tr.order-detail-row[hidden] { display: none !important; }
     .tec-orders-table tr.order-detail-row td { background: #f8fafc; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
-    .tec-orders-table .tec-order-details { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .74rem; }
+    .tec-orders-table .tec-order-details { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, 1.3fr); font-size: .74rem; }
     .btn-expand-row {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       border: 1px solid #bfdbfe; background: #fff; color: #1d4ed8;
@@ -971,7 +974,7 @@
       <span class="rf-topbar-slogan">El flujo perfecto para tus reparaciones</span>
     </div>
     <div class="rf-topbar-user">
-      <div class="rf-topbar-id"><span class="rf-topbar-name" id="userNameDisplay">Técnico</span><span class="rf-topbar-role" id="userRoleBadge">Técnico / Taller</span></div>
+      <div class="rf-topbar-id"><span class="rf-topbar-name" id="userNameDisplay">Taller</span><span class="rf-topbar-role" id="userRoleBadge">Taller</span></div>
       <a href="index.html" class="rf-topbar-logout btn-logout" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
     </div>
   </header>
@@ -980,8 +983,8 @@
 
     <div class="rf-welcome rf-welcome-bar">
       <span class="rf-welcome-icon"><i class="fa-solid fa-hand-sparkles"></i></span>
-      <span class="rf-welcome-text">¡Bienvenido(a), <strong id="tecNombreBienvenida">Técnico</strong>!</span>
-      <span class="rf-welcome-role"><i class="fa-solid fa-user-gear"></i> <span id="tecRolBienvenida">Técnico</span></span>
+      <span class="rf-welcome-text">¡Te damos la bienvenida, <strong id="tecNombreBienvenida">equipo de taller</strong>!</span>
+      <span class="rf-welcome-role"><i class="fa-solid fa-user-gear"></i> <span id="tecRolBienvenida">Taller</span></span>
       <span class="rf-welcome-date" data-rf-fecha-hoy></span>
     </div>
 
@@ -1010,7 +1013,6 @@
             <option value="prioridad">Orden sugerido</option>
             <option value="folio">Folio</option>
             <option value="equipo">Equipo</option>
-            <option value="falla">Falla</option>
             <option value="fecha">Fecha</option>
           </select>
           <div class="filter-pills">
@@ -1080,8 +1082,12 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js?v=20261210010939"></script>
-  <script src="rf-taller.js?v=20261210010939"></script>
-  <script src="tecnico.js?v=20261210010939"></script>
+  <script src="script.js?v=20261211006000"></script>
+  <script src="rf-taller.js?v=20261210347000"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="reportes.js?v=20261211014000"></script>
+  <script src="rf-fecha-pop.js?v=20261210339000"></script>
+  <script src="tecnico.js?v=20261211004000"></script>
+  <script src="tec-desempeno.js?v=20261211013000"></script>
 </body>
 </html>

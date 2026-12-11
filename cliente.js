@@ -12,14 +12,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const mensaje = document.getElementById('cliMensaje');
   const textoBoton = btnBuscar.innerHTML;
 
-  // Flujo completo de estados del producto (índices 0 a 4)
-  const estadosFlujo = [
-    { etapa: 'Recepción y cotización', estado: 'Cotización aprobada' },
-    { etapa: 'Diagnóstico técnico', estado: 'En diagnóstico / revisión' },
-    { etapa: 'Reparación en taller', estado: 'En proceso de reparación' },
-    { etapa: 'Pruebas de calidad', estado: 'Pruebas finales' },
-    { etapa: 'Entrega al cliente', estado: 'Listo para entrega' }
-  ];
+  // Pasos que ve el cliente. Solo avanzan con acciones reales del taller:
+  //  1) Recepción: completa en cuanto se registra el equipo (aunque la cita se venza).
+  //  2) Reparación: inicia cuando el técnico pide pieza o elige reparar sin pieza.
+  //  3) Listo para entrega: cuando el técnico marca "Terminé"; luego "Entregado".
+  const PASOS = ['Recepción del equipo', 'Reparación', 'Listo para entrega'];
+
+  // Situación para el cliente según el estatus del taller
+  function situacionCliente(estatus) {
+    const t = String(estatus || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    if (t === 'entregado') return { paso: 3, etiqueta: 'Equipo entregado', tono: 'listo', nota: 'Entregado' };
+    if (/resguardo|abandon/.test(t)) return { paso: 2, etiqueta: estatus, tono: 'alerta', nota: 'Listo para recoger' };
+    if (/listo/.test(t)) return { paso: 2, etiqueta: 'Listo para entrega', tono: 'listo', nota: 'Listo para recoger' };
+    if (/cancel/.test(t)) return { paso: 1, etiqueta: estatus, tono: 'alerta', nota: 'Detenida' };
+    if (/espera/.test(t)) return { paso: 1, etiqueta: 'Esperando pieza', tono: '', nota: 'Esperando pieza' };
+    if (/repara|prueba/.test(t)) return { paso: 1, etiqueta: 'En reparación', tono: '', nota: 'En curso' };
+    // Recibido, En diagnóstico o En proceso: el técnico aún no indica cómo se reparará
+    return { paso: 1, etiqueta: 'Equipo recibido', tono: '', nota: 'Por iniciar', sinIniciar: true };
+  }
 
   const escapar = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -28,7 +38,66 @@ document.addEventListener('DOMContentLoaded', () => {
     mensaje.classList.toggle('visible', Boolean(texto));
   }
 
+  // ---- Actualización automática del folio abierto ----
+  // 1) Aviso instantáneo de Supabase (Realtime) si la tabla lo tiene habilitado.
+  // 2) Respaldo: se vuelve a consultar cada 15 s y al regresar a la pestaña.
+  const CADA_MS = 5000;
+  let folioVigilado = null;   // { limpio, raw }
+  let firmaActual = '';
+  let temporizador = 0;
+  let canal = null;
+
+  function dejarDeVigilar() {
+    folioVigilado = null;
+    firmaActual = '';
+    clearInterval(temporizador);
+    temporizador = 0;
+    if (canal) { supabaseClient.removeChannel(canal); canal = null; }
+  }
+
+  function vigilar(orden, folioRaw) {
+    dejarDeVigilar();
+    folioVigilado = { limpio: String(orden.folio), raw: folioRaw };
+    firmaActual = firma(orden);
+    temporizador = setInterval(() => { if (!document.hidden) refrescar(); }, CADA_MS);
+    try {
+      canal = supabaseClient.channel(`cliente-folio-${orden.folio}`)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ordenes', filter: `folio=eq.${orden.folio}` }, () => refrescar())
+        .subscribe();
+    } catch (e) { canal = null; } // sin Realtime queda la revisión periódica
+  }
+
+  // Solo importa lo que el cliente ve: si no cambió, no se vuelve a dibujar
+  const firma = o => [o.estatus, o.etapa_index, o.tecnico, o.equipo, o.tipo_dispositivo].join('|');
+
+  async function refrescar() {
+    if (!folioVigilado) return;
+    const { limpio, raw } = folioVigilado;
+    const { data: orden, error } = await supabaseClient.from('ordenes').select('*')
+      .or(`folio.eq.${limpio},folio.eq.${raw}`).maybeSingle();
+    if (error || !orden || !folioVigilado || String(orden.folio) !== limpio) return;
+    const nueva = firma(orden);
+    if (nueva === firmaActual) return;
+    firmaActual = nueva;
+    pintarOrden(orden);
+    // Aviso discreto de que el estado cambió
+    statusResult.classList.remove('cli-recien');
+    void statusResult.offsetWidth;
+    statusResult.classList.add('cli-recien');
+    const aviso = document.getElementById('cliActualizado');
+    if (aviso) {
+      aviso.textContent = `Actualizado a las ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
+      aviso.hidden = false;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
+  window.addEventListener('focus', () => refrescar());
+
   function limpiar() {
+    dejarDeVigilar();
+    const aviso = document.getElementById('cliActualizado');
+    if (aviso) aviso.hidden = true;
     folioInput.value = '';
     statusResult.classList.remove('visible');
     document.getElementById('timelineTableBody').innerHTML = '';
@@ -66,46 +135,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (!orden) {
+        dejarDeVigilar();
         statusResult.classList.remove('visible');
         avisar(`No encontramos ninguna orden con el folio "${folioRaw}". Revisa el número en tu ticket.`);
         return;
       }
 
-      // Convertir etapa_index (1..5 guardado por el taller) a índice del arreglo (0..4)
-      let etapaActualIndex = 0;
-      if (typeof orden.etapa_index === 'number' && orden.etapa_index >= 1) {
-        etapaActualIndex = Math.min(orden.etapa_index - 1, estadosFlujo.length - 1);
-      }
-
-      const estatusTxt = (orden.estatus || '').toLowerCase();
-      const yaEntregado = estatusTxt === 'entregado';
-      if (yaEntregado) etapaActualIndex = estadosFlujo.length; // todas completadas
-      const enEntrega = !yaEntregado && etapaActualIndex === estadosFlujo.length - 1;
-      const detenido = /cancel|abandon|resguardo/.test(estatusTxt);
-
-      const estadoInfo = estadosFlujo[etapaActualIndex] || estadosFlujo[estadosFlujo.length - 1];
-      const etiquetaEstado = yaEntregado
-        ? 'Equipo entregado'
-        : (orden.estatus && orden.estatus !== 'Recibido' ? orden.estatus : estadoInfo.estado);
-
-      document.getElementById('resFolio').textContent = `#${orden.folio}`;
-      const badge = document.getElementById('resEstado');
-      badge.className = 'cli-estado' + (yaEntregado || enEntrega ? ' listo' : '') + (detenido ? ' alerta' : '');
-      badge.innerHTML = `<i class="fa-solid ${yaEntregado || enEntrega ? 'fa-circle-check' : (detenido ? 'fa-circle-exclamation' : 'fa-gear')}"></i> ${escapar(etiquetaEstado)}`;
-      document.getElementById('resEquipo').textContent = [orden.tipo_dispositivo, orden.equipo].filter(Boolean).join(' · ') || 'Equipo no especificado';
-      document.getElementById('resTecnico').textContent = orden.tecnico || 'Por asignar';
-
-      // Línea de avance
-      document.getElementById('timelineTableBody').innerHTML = estadosFlujo.map((item, index) => {
-        const hecho = index < etapaActualIndex || (enEntrega && index === estadosFlujo.length - 1);
-        const actual = !hecho && index === etapaActualIndex;
-        const clase = hecho ? 'hecho' : (actual ? 'actual' : '');
-        const icono = hecho ? '<i class="fa-solid fa-check"></i>' : (actual ? '<i class="fa-solid fa-circle" style="font-size:.45rem"></i>' : index + 1);
-        const nota = hecho ? (index === estadosFlujo.length - 1 ? (yaEntregado ? 'Entregado' : 'Listo para recoger') : 'Completado') : (actual ? 'En curso' : 'Pendiente');
-        return `<li class="cli-paso ${clase}"><span class="cli-punto">${icono}</span><div class="cli-paso-txt"><strong>${item.etapa}</strong><small>${nota}</small></div></li>`;
-      }).join('');
-
-      statusResult.classList.add('visible');
+      pintarOrden(orden);
+      const aviso = document.getElementById('cliActualizado');
+      if (aviso) aviso.hidden = true;
+      vigilar(orden, folioRaw);
     } catch (err) {
       console.error('Error de ejecución:', err);
       avisar('Error de conexión con el servidor. Revisa tu internet e intenta de nuevo.');
@@ -114,6 +153,36 @@ document.addEventListener('DOMContentLoaded', () => {
       btnBuscar.innerHTML = textoBoton;
     }
   });
+
+  // Dibuja el estado y la línea de avance de una orden
+  function pintarOrden(orden) {
+      const s = situacionCliente(orden.estatus);
+
+      document.getElementById('resFolio').textContent = `#${orden.folio}`;
+      const badge = document.getElementById('resEstado');
+      badge.className = 'cli-estado' + (s.tono ? ` ${s.tono}` : '');
+      const icono = s.tono === 'listo' ? 'fa-circle-check' : (s.tono === 'alerta' ? 'fa-circle-exclamation' : (s.sinIniciar ? 'fa-box' : 'fa-gear'));
+      badge.innerHTML = `<i class="fa-solid ${icono}"></i> ${escapar(s.etiqueta)}`;
+      document.getElementById('resEquipo').textContent = [orden.tipo_dispositivo, orden.equipo].filter(Boolean).join(' · ') || 'Equipo no especificado';
+      document.getElementById('resTecnico').textContent = orden.tecnico || 'Por asignar';
+
+      // Línea de avance
+      // El último paso cuenta como hecho al quedar listo (y al entregarse)
+      const listo = s.paso >= 2 && s.nota !== 'Detenida';
+      document.getElementById('timelineTableBody').innerHTML = PASOS.map((nombre, i) => {
+        const hecho = i < s.paso || (i === 2 && listo);
+        // "Por iniciar" y "Detenida" se ven como pendientes, no como paso en curso
+        const actual = !hecho && i === s.paso && !s.sinIniciar && s.nota !== 'Detenida';
+        const clase = hecho ? 'hecho' : (actual ? 'actual' : '');
+        const icono = hecho ? '<i class="fa-solid fa-check"></i>' : (actual ? '<i class="fa-solid fa-circle" style="font-size:.45rem"></i>' : i + 1);
+        let nota = hecho ? 'Completado' : 'Pendiente';
+        if (i === s.paso && !hecho) nota = s.nota;
+        if (i === 2 && listo) nota = s.nota;
+        return `<li class="cli-paso ${clase}"><span class="cli-punto">${icono}</span><div class="cli-paso-txt"><strong>${nombre}</strong><small>${nota}</small></div></li>`;
+      }).join('');
+
+      statusResult.classList.add('visible');
+  }
 
   folioInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') btnBuscar.click();

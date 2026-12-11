@@ -3178,6 +3178,13 @@
             });
         });
 
+        // En vivo: cuando recepción o un técnico cambian algo, se relee y se repinta la pestaña abierta
+        window.RFAgenda?.sincronizar('admin', async () => {
+            if (document.querySelector('.modal-backdrop-custom[style*="flex"], .modal.show')) return; // no interrumpir una ventana abierta
+            await Promise.all([cargarOrdenes(true), cargarRefacciones(true)]);
+            document.querySelector('.nav-item.active[data-tab]')?.click();
+        });
+
         // Inventario: orden y stock bajo
         document.getElementById('ordenInventarioAdmin')?.addEventListener('change', repintarInventario);
         // Todos los filtros de Stock pasan por la misma función que usa el reporte

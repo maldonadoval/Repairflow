@@ -546,7 +546,17 @@
         .rf-combo-list-2l li > span { max-width: 100%; font-weight: 600; }
         .rf-combo-list-2l li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: .7rem; color: #64748b; }
         /* Entregas / almacén: folio corto, cliente/equipo más ancho, estado */
-        .rf-filtros-entregas { display: grid !important; grid-template-columns: 110px minmax(220px, 1fr) 190px auto; gap: 8px; align-items: center; }
+        .rf-filtros-entregas { display: grid !important; grid-template-columns: 96px minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+        #tab-pendientes .card-header-custom { flex-wrap: wrap; row-gap: 8px; }
+        #tab-pendientes .card-header-custom > .rf-filtros-entregas { flex: 1 1 100%; width: 100%; }
+        @media (max-width: 1400px) {
+            .rf-filtros-entregas { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr) auto !important; }
+            .rf-filtros-entregas > #entregasFolio { grid-row: 1; grid-column: 1; }
+            .rf-filtros-entregas > .rf-combo, .rf-filtros-entregas > #buscadorPendientes { grid-row: 1; grid-column: 2 / 4; }
+            .rf-filtros-entregas > .rf-btn-limpiar { grid-row: 1; grid-column: 4; }
+            .rf-filtros-entregas > #popFechaEntregas { grid-row: 2; grid-column: 1 / 3; }
+            .rf-filtros-entregas > #filtroResguardoEntregas { grid-row: 2; grid-column: 3 / 5; }
+        }
         /* Saldos y abonos: folio corto, cliente/equipo, fecha, estado y limpiar */
         .rf-filtros-saldos { display: grid !important; grid-template-columns: 100px minmax(170px, 1fr) minmax(150px, 170px) minmax(160px, 180px) auto; gap: 8px; align-items: center; }
         .rf-filtros-saldos > *, .rf-filtros-saldos .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
@@ -1892,6 +1902,42 @@
                         <input type="text" id="entregasFolio" placeholder="Folio" inputmode="numeric" autocomplete="off" aria-label="Buscar por folio">
                         <!-- Cliente o equipo: escribir o elegir de la lista (cliente con su equipo) -->
                         <input type="text" id="buscadorPendientes" placeholder="Cliente o equipo" autocomplete="off" aria-label="Buscar por cliente o equipo">
+                        <!-- Fecha en que quedó listo / pasó a resguardo / se entregó; por defecto todo (para no esconder equipos que siguen esperando) -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaEntregas" data-por-defecto="todo">
+                            <button type="button" class="rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label">Todo el historial</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por la fecha en que quedó listo, pasó a resguardo o se entregó" hidden>
+                                                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="semana">Últimos 7 días</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="entregasDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="entregasHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a la fecha por defecto (Todo el historial)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="filtroPeriodoEntregas" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Hoy</option>
+                                <option value="ayer">Ayer</option>
+                                <option value="semana_actual">Esta semana</option>
+                                <option value="semana">Últimos 7 días</option>
+                                <option value="mes">Este mes</option>
+                                <option value="mes_pasado">Mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo" selected>Todo el historial</option>
+                            </select>
+                        </div>
                         <select id="filtroResguardoEntregas" aria-label="Estado">
                             <option value="todos" selected>Todos</option>
                             <option value="rezagados">Rezagados (+15 días)</option>
@@ -2657,12 +2703,12 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="script.js?v=20261210339000"></script>
-    <script src="reportes.js?v=20261210010445"></script>
-    <script src="rf-taller.js?v=20261210010445"></script>
+    <script src="script.js?v=20261211006000"></script>
+    <script src="reportes.js?v=20261211014000"></script>
+    <script src="rf-taller.js?v=20261210347000"></script>
     <script src="rf-combo.js?v=20261210339000"></script>
 <script src="rf-fecha-pop.js?v=20261210339000"></script>
-<script src="recepcion.js?v=20261210339000"></script>
+<script src="recepcion.js?v=20261211010000"></script>
     <script>
         function cambiarPestanaRecepcion(idPestana) {
             document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));

@@ -692,21 +692,84 @@ window.RFAgenda = (function () {
         if (!lista.length) return `<span class="rf-huecos-vacio">${vacio || 'Sin espacios libres este día.'}</span>`;
         return lista.map(h => `<button type="button" class="rf-hueco-chip" data-rf-hueco="${aHora(h.ini)}|${aHora(h.fin)}" title="${duracionTexto(h.fin - h.ini)} libres">${aHora(h.ini)}–${aHora(h.fin)}</button>`).join('');
     }
-    // Avisa cuando cambia la tabla de órdenes: en tiempo real (si Supabase lo permite),
-    // al volver a la pestaña y cada 30 s como respaldo.
-    function sincronizar(clave, alCambiar) {
-        let espera = null;
-        const lanzar = () => { clearTimeout(espera); espera = setTimeout(() => { try { alCambiar(); } catch (e) { console.warn(e); } }, 400); };
+    // ---------- Actualización en vivo de todo el sistema ----------
+    // Un solo vigilante por página detecta cambios de otras pantallas y avisa a quien se registre:
+    //  · cada 4 s revisa lo último del historial y de las órdenes (casi toda acción deja huella ahí);
+    //  · cada 20 s compara una firma ligera de estatus/horarios/stock (cambios sin historial);
+    //  · en tiempo real si Supabase lo tiene activado, y al volver a la pestaña.
+    // Solo avisa cuando de verdad cambió algo, así no repinta de balde.
+    const VIVO = { oyentes: [], rapida: null, completa: null, iniciado: false, espera: null, revisando: false };
+    const RAPIDA_MS = 4000, COMPLETA_MS = 20000;
+    function hashTexto(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return h; }
+    async function firmaRapida() {
+        const [h, o] = await Promise.all([
+            supabaseClient.from('historial_orden').select('id').order('id', { ascending: false }).limit(1),
+            supabaseClient.from('ordenes').select('id').order('id', { ascending: false }).limit(1)
+        ]);
+        if (h.error || o.error) return null;
+        return `${h.data?.[0]?.id || 0}|${o.data?.[0]?.id || 0}`;
+    }
+    async function firmaCompleta() {
+        const [o, r] = await Promise.all([
+            supabaseClient.from('ordenes').select('id,estatus,etapa_index,tecnico,fecha_cita,hora_cita,hora_fin,costo,anticipo,prioridad').order('id').range(0, 4999),
+            supabaseClient.rpc('obtener_stock_recepcion') // el inventario solo se lee por esta función
+        ]);
+        if (o.error) return null;
+        return String(hashTexto(JSON.stringify(o.data || [])) ^ hashTexto(JSON.stringify(r.error ? [] : (r.data || []))));
+    }
+    function avisarCambio() {
+        clearTimeout(VIVO.espera);
+        VIVO.espera = setTimeout(() => {
+            VIVO.oyentes.forEach(fn => { try { Promise.resolve(fn()).catch(e => console.warn(e)); } catch (e) { console.warn(e); } });
+        }, 300);
+    }
+    async function revisar(completa) {
+        if (typeof supabaseClient === 'undefined') return;
+        // Si ya hay una revisión en marcha, la completa se hace en cuanto termine
+        if (VIVO.revisando) { if (completa) VIVO.debeCompleta = true; return; }
+        if (VIVO.debeCompleta) { completa = true; VIVO.debeCompleta = false; }
+        VIVO.revisando = true;
         try {
-            if (typeof supabaseClient !== 'undefined' && supabaseClient.channel) {
-                supabaseClient.channel('rf-ordenes-' + clave)
-                    .on('postgres_changes', { event: '*', schema: 'public', table: 'ordenes' }, lanzar)
+            const r = await firmaRapida();
+            let cambio = r !== null && VIVO.rapida !== null && r !== VIVO.rapida;
+            if (r !== null) VIVO.rapida = r;
+            if (completa || VIVO.completa === null) {
+                const c = await firmaCompleta();
+                if (c !== null && VIVO.completa !== null && c !== VIVO.completa) cambio = true;
+                if (c !== null) VIVO.completa = c;
+            }
+            if (cambio) avisarCambio();
+        } catch (e) { /* sin conexión: se reintenta en la siguiente vuelta */ }
+        finally { VIVO.revisando = false; }
+    }
+    function iniciarVivo() {
+        if (VIVO.iniciado || typeof supabaseClient === 'undefined') return;
+        VIVO.iniciado = true;
+        const visible = () => document.visibilityState === 'visible';
+        try {
+            if (supabaseClient.channel) {
+                // Si el tiempo real está activado en Supabase, el aviso llega al instante
+                supabaseClient.channel('rf-vivo-' + Math.random().toString(36).slice(2))
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'ordenes' }, () => revisar(true))
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'historial_orden' }, () => revisar(false))
                     .subscribe();
             }
-        } catch (e) { /* tiempo real no disponible: queda el respaldo */ }
-        setInterval(() => { if (document.visibilityState === 'visible') lanzar(); }, 30000);
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lanzar(); });
-        window.addEventListener('focus', lanzar);
+        } catch (e) { /* tiempo real no disponible: quedan las revisiones */ }
+        revisar(true);
+        // Un solo reloj: cada vuelta es rápida y una de cada cinco también completa
+        let vuelta = 0;
+        setInterval(() => {
+            if (!visible()) return;
+            vuelta += 1;
+            revisar(vuelta % Math.round(COMPLETA_MS / RAPIDA_MS) === 0);
+        }, RAPIDA_MS);
+        document.addEventListener('visibilitychange', () => { if (visible()) revisar(true); });
+        window.addEventListener('focus', () => revisar(true));
+    }
+    // Registra qué hacer cuando otra pantalla cambie algo (órdenes, historial o stock)
+    function sincronizar(clave, alCambiar) {
+        if (typeof alCambiar === 'function') VIVO.oyentes.push(alCambiar);
+        iniciarVivo();
     }
     if (!document.getElementById('rfAgendaEstilos')) {
         const st = document.createElement('style');

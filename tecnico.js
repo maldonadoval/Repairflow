@@ -155,7 +155,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     userDisplay.textContent = storedName;
   }
   if (saludoTec && storedName) saludoTec.textContent = storedName;
-  if (rolTec) rolTec.textContent = normalizarTexto(localStorage.getItem('userRole') || '').includes('ingeniero') ? 'Ingeniero' : 'Técnico';
+  // No se guarda el género de cada persona: se usa una forma que incluye a mujeres y hombres
+  const rolIncluyente = rol => (normalizarTexto(rol).includes('ingenier') ? 'Ingeniera/o' : 'Técnica/o');
+  if (rolTec) rolTec.textContent = rolIncluyente(localStorage.getItem('userRole') || '');
 
   if (typeof supabaseClient !== 'undefined' && storedName) {
     const { data: usuarios } = await supabaseClient
@@ -170,13 +172,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const esIngeniero = normalizarTexto(rolGuardado).includes('ingeniero');
 
     if (roleBadge) {
-      roleBadge.textContent = esIngeniero ? 'Ingeniero / Taller' : 'Técnico / Taller';
+      roleBadge.textContent = `${rolIncluyente(rolGuardado)} · Taller`;
     }
     if (usuarioActual && userDisplay) {
       userDisplay.textContent = usuarioActual.nombre;
     }
     if (saludoTec && usuarioActual) saludoTec.textContent = usuarioActual.nombre;
-    if (rolTec) rolTec.textContent = esIngeniero ? 'Ingeniero' : 'Técnico';
+    if (rolTec) rolTec.textContent = rolIncluyente(rolGuardado);
   }
 
   document.getElementById('btnSemanaAnteriorTec')?.addEventListener('click', () => {
@@ -301,8 +303,18 @@ async function cargarMisOrdenes(nombreTecnico, opciones = {}) {
   if (window.rfTaller) {
     // Al llegar la hora de la cita el equipo pasa solo a "En diagnóstico"
     if (await window.rfTaller.autoDiagnostico(misOrdenesAgenda)) misOrdenesAgenda = ordenarLista(misOrdenesAgenda);
+    const previos = movimientosTec;
     movimientosTec = await window.rfTaller.ultimosMovimientos(
       misOrdenesAgenda.filter(o => !esOrdenEntregada(o) && !esOrdenLista(o) && !esOrdenCancelada(o)).map(o => o.folio));
+    // Aviso cuando recepción responde una solicitud de pieza
+    if (opciones.enVivo) {
+      Object.entries(movimientosTec).forEach(([folio, mov]) => {
+        const antes = previos[folio];
+        if (!mov || !antes || antes.accion !== 'Solicitud de pieza' || mov.accion === antes.accion) return;
+        if (mov.accion === 'Pieza entregada') avisoTecnico('Pieza aprobada', `Recepción entregó la pieza de #${folio}. Ya puedes repararlo.`);
+        else if (mov.accion === 'Solicitud rechazada') avisoTecnico('Solicitud rechazada', `Recepción rechazó la pieza de #${folio}. Revisa la nota en la orden.`, true);
+      });
+    }
   }
 
   const activas = misOrdenesAgenda.filter(o => !esOrdenEntregada(o) && !esOrdenLista(o) && !esOrdenCancelada(o));
@@ -320,8 +332,25 @@ async function cargarMisOrdenes(nombreTecnico, opciones = {}) {
   if (!cargarMisOrdenes.sincronizado && window.RFAgenda) {
     cargarMisOrdenes.sincronizado = true;
     // Lo que cambie recepción (nuevas citas, horarios movidos) aparece aquí solo
-    window.RFAgenda.sincronizar('tecnico', () => cargarMisOrdenes(nombreTecnico));
+    window.RFAgenda.sincronizar('tecnico', () => cargarMisOrdenes(nombreTecnico, { enVivo: true }));
   }
+}
+
+// Aviso flotante breve (respuestas de recepción mientras el técnico trabaja)
+function avisoTecnico(titulo, mensaje, alerta) {
+  let caja = document.getElementById('tecAvisoVivo');
+  if (!caja) {
+    caja = document.createElement('div');
+    caja.id = 'tecAvisoVivo';
+    caja.setAttribute('role', 'status');
+    caja.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:4000;max-width:340px;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.16);padding:12px 14px;font-size:.84rem;color:#334155;transition:opacity .25s,transform .25s;opacity:0;transform:translateY(8px);';
+    document.body.appendChild(caja);
+  }
+  caja.style.borderLeftColor = alerta ? '#dc2626' : '#2563eb';
+  caja.innerHTML = `<strong style="display:block;color:#0f172a;margin-bottom:2px;">${titulo}</strong>${mensaje}`;
+  requestAnimationFrame(() => { caja.style.opacity = '1'; caja.style.transform = 'none'; });
+  clearTimeout(avisoTecnico.t);
+  avisoTecnico.t = setTimeout(() => { caja.style.opacity = '0'; caja.style.transform = 'translateY(8px)'; }, 6000);
 }
 
 function obtenerBadgeEstatus(orden) {
@@ -440,6 +469,7 @@ function renderizarTablaOrdenes() {
         <td colspan="5">
           <div class="tec-order-details">
             <span><b>Falla / diagnóstico:</b> ${fallaSegura}</span>
+            <span><b>Estatus:</b> ${escaparHTMLTec(orden.estatus || 'Recibido')}</span>
             <span><b>Fecha de ingreso:</b> ${fechaIngresoTexto}</span>
             <span><b>Horario actual:</b> ${fechaAsignadaTexto}${orden.hora_cita ? ` · ${escaparHTMLTec(orden.hora_cita.slice(0, 5))}–${escaparHTMLTec((orden.hora_fin || sumarMinutos(orden.hora_cita, 60)).slice(0, 5))}` : ''}</span>
           </div>
