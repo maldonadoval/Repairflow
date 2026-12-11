@@ -3,7 +3,9 @@
    - Se puede escribir libremente o elegir de la lista.
    - Primero muestra lo que EMPIEZA con lo escrito y luego lo que lo contiene.
    - Al elegir o escribir dispara el evento 'input' del campo original.
-   Uso: RFCombo.attach(input, () => ['opción', ...] | [{ valor, detalle }], { detalleAbajo })
+   Uso: RFCombo.attach(input, () => ['opción', ...] | [{ valor, detalle, texto }], { detalleAbajo })
+   - texto (opcional): lo que se muestra en la lista; al elegir se escribe "valor".
+   - extra (opcional): dato chico y tenue a la derecha del primer renglón (p. ej. "#123456").
    - detalleAbajo: muestra el detalle en un segundo renglón (p. ej. teléfono y correo).
    - La búsqueda también revisa el detalle: escribir un teléfono o correo encuentra la opción.
    ========================================================= */
@@ -59,7 +61,7 @@
                 .filter(o => {
                     if (!o || !o.valor) return false;
                     // Con detalle abajo (p. ej. clientes) dos nombres iguales con distinto teléfono se conservan
-                    const clave = opts.detalleAbajo ? `${norm(o.valor)}|${norm(o.detalle)}` : norm(o.valor);
+                    const clave = opts.detalleAbajo ? `${norm(o.valor)}|${norm(o.detalle)}|${norm(o.extra)}` : norm(o.valor);
                     if (vistos.has(clave)) return false;
                     vistos.add(clave);
                     return true;
@@ -73,7 +75,7 @@
             const empiezan = [], contienen = [];
             const qDigitos = q.replace(/\D/g, '');
             todas.forEach(o => {
-                const v = norm(`${o.valor} ${o.detalle || ''}`);
+                const v = norm(`${o.valor} ${o.detalle || ''} ${o.extra || ''}`);
                 if (!q || norm(o.valor).startsWith(q)) empiezan.push(o);
                 else if (v.includes(q)) contienen.push(o);
                 // Teléfonos: se comparan solo los dígitos (664 123 4567 = 6641234567)
@@ -92,7 +94,15 @@
                 li.setAttribute('role', 'option');
                 li.dataset.i = i;
                 const t = document.createElement('span');
-                t.textContent = o.valor;
+                // "texto": lo que se ve en la lista si es distinto de lo que se escribe al elegir
+                t.textContent = o.texto || o.valor;
+                if (o.extra) {
+                    // "extra": dato chico a la derecha del primer renglón (p. ej. folio)
+                    const x = document.createElement('em');
+                    x.className = 'rf-combo-extra';
+                    x.textContent = o.extra;
+                    t.appendChild(x);
+                }
                 li.appendChild(t);
                 if (o.detalle) {
                     const d = document.createElement('small');

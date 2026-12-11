@@ -297,7 +297,8 @@ async function cargarTecnicos() {
 
 function poblarFiltroTecnicosVentas() {
     const select = document.getElementById('filtroVentasTecnico');
-    if (!select) return;
+    // Ahora es un buscador con lista (RFCombo): ya no se llena como select
+    if (!select || select.tagName !== 'SELECT') return;
 
     const valorActual = select.value;
     const nombres = new Set();
@@ -316,7 +317,7 @@ function poblarFiltroTecnicosVentas() {
 
 function poblarFiltroEstadosVentas() {
     const select = document.getElementById('filtroVentasEstado');
-    if (typeof window.poblarSelectEstadosOrden === 'function') {
+    if (select && typeof window.poblarSelectEstadosOrden === 'function') {
         window.poblarSelectEstadosOrden(select, 'Todos los estados');
     }
 }
@@ -648,13 +649,32 @@ function conectarEventos() {
     document.getElementById('calendarioFechaFiltro')?.addEventListener('change', (e) => {
         renderizarAgendaTecnicos(e.target.value);
     });
-    ['agFiltroBuscar', 'agFiltroRol', 'agFiltroEstado', 'agFiltroTurno', 'agFiltroOrden'].forEach(id => {
+    ['agFiltroBuscar', 'agFiltroRol', 'agFiltroEstado', 'agFiltroOrden'].forEach(id => {
         document.getElementById(id)?.addEventListener(id === 'agFiltroBuscar' ? 'input' : 'change', () => {
             if (agendaPaginas.resumen !== undefined) agendaPaginas.resumen = 0;
             renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
         });
     });
+    // Técnico: lista con el nombre arriba y su rol abajo (respeta el filtro de rol)
+    window.RFCombo?.attach(document.getElementById('agFiltroBuscar'), () => {
+        const fRol = document.getElementById('agFiltroRol')?.value || '';
+        return listaTecnicosRecep.filter(t => {
+            const esIng = normalizarTexto(t.rol).includes('ingeniero');
+            return !fRol || (fRol === 'ingeniero' ? esIng : !esIng);
+        }).map(t => ({ valor: t.nombre, detalle: normalizarTexto(t.rol).includes('ingeniero') ? 'Ingeniero' : 'Técnico' }))
+            .sort((a, b) => a.valor.localeCompare(b.valor, 'es'));
+    }, { detalleAbajo: true });
     document.getElementById('agendaTecnicoFiltro')?.addEventListener('change', () => {
+        renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
+    });
+    document.getElementById('btnLimpiarAgendaFiltros')?.addEventListener('click', () => {
+        const b = document.getElementById('agFiltroBuscar'); if (b) { b.value = ''; b.rfComboSync?.(); }
+        [['agFiltroRol', ''], ['agFiltroEstado', ''], ['agFiltroOrden', 'nombre']].forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+        if (agendaPaginas.resumen !== undefined) agendaPaginas.resumen = 0;
+        renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
+    });
+    document.getElementById('btnAgendaVolverResumen')?.addEventListener('click', () => {
+        const sel = document.getElementById('agendaTecnicoFiltro'); if (sel) sel.value = '';
         renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
     });
     document.getElementById('fecha-cita')?.addEventListener('change', (e) => {
@@ -763,22 +783,70 @@ function conectarEventos() {
 
     // Búsquedas / filtros
     document.getElementById('buscadorPendientes')?.addEventListener('input', renderizarPendientes);
+    document.getElementById('entregasFolio')?.addEventListener('input', renderizarPendientes);
+    document.getElementById('btnLimpiarEntregas')?.addEventListener('click', () => {
+        ['entregasFolio', 'buscadorPendientes'].forEach(id => { const el = document.getElementById(id); if (el) { el.value = ''; el.rfComboSync?.(); } });
+        const estado = document.getElementById('filtroResguardoEntregas'); if (estado) estado.value = 'todos';
+        renderizarPendientes();
+        setTimeout(actualizarLeyendasRecepcion, 0);
+    });
+    // Cliente o equipo: lista con el cliente y su equipo (del estado elegido)
+    window.RFCombo?.attach(document.getElementById('buscadorPendientes'), () => baseEntregasRecep().map(o => {
+        const cliente = String(o.cliente_nombre || '').trim() || 'Cliente';
+        // Cliente arriba y su equipo (el modelo, p. ej. "iPhone 13") abajo en gris; al elegir filtra por los dos
+        const equipo = String(o.equipo || '').trim();
+        return { valor: equipo ? `${cliente} · ${equipo}` : cliente, texto: cliente, detalle: equipo };
+    }), { detalleAbajo: true });
     document.getElementById('filtroResguardoEntregas')?.addEventListener('change', renderizarPendientes);
     document.getElementById('buscadorSaldosOrden')?.addEventListener('input', renderizarControlSaldos);
+    document.getElementById('saldosFolio')?.addEventListener('input', renderizarControlSaldos);
     document.getElementById('filtroEstadoSaldo')?.addEventListener('change', renderizarControlSaldos);
-    document.getElementById('filtroPeriodoSaldos')?.addEventListener('change', e => {
-        const rango = document.getElementById('saldosRango');
-        if (rango) rango.hidden = e.target.value !== 'rango';
+    // Fecha: mismo panel que el resto del sistema (atajos, rango y "Limpiar fecha")
+    const popSaldos = document.getElementById('popFechaSaldos');
+    window.RFFechaPop?.init(popSaldos, () => { renderizarControlSaldos(); setTimeout(actualizarLeyendasRecepcion, 0); });
+    // Cliente o equipo: lista con el cliente arriba y su equipo abajo (de lo que cumple fecha y estado)
+    window.RFCombo?.attach(document.getElementById('buscadorSaldosOrden'), () => ordenesSaldosBase().map(o => {
+        const cliente = String(o.cliente_nombre || '').trim() || 'Cliente';
+        const equipo = String(o.equipo || '').trim();
+        return { valor: equipo ? `${cliente} · ${equipo}` : cliente, texto: cliente, detalle: equipo };
+    }), { detalleAbajo: true });
+    document.getElementById('btnLimpiarSaldos')?.addEventListener('click', () => {
+        ['saldosFolio', 'buscadorSaldosOrden'].forEach(id => { const el = document.getElementById(id); if (el) { el.value = ''; el.rfComboSync?.(); } });
+        const estado = document.getElementById('filtroEstadoSaldo'); if (estado) estado.value = 'pendiente';
+        if (popSaldos) window.RFFechaPop?.limpiar(popSaldos);
         renderizarControlSaldos();
+        setTimeout(actualizarLeyendasRecepcion, 0);
     });
-    ['saldosDesde', 'saldosHasta'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderizarControlSaldos()));
     document.getElementById('btnExportarEntregas')?.addEventListener('click', exportarEntregasRecepcion);
     document.getElementById('btnImprimirEntregas')?.addEventListener('click', imprimirEntregasRecepcion);
     document.getElementById('btnExportarSaldos')?.addEventListener('click', exportarSaldosRecepcion);
     document.getElementById('btnImprimirSaldos')?.addEventListener('click', imprimirSaldosRecepcion);
-    document.getElementById('buscadorClientes')?.addEventListener('input', renderizarClientes);
+    document.getElementById('buscadorClientes')?.addEventListener('input', () => renderizarClientes());
     document.getElementById('filtroClientesRecep')?.addEventListener('change', () => renderizarClientes());
-    document.getElementById('buscadorStockRecepcion')?.addEventListener('input', renderizarStockRecepcion);
+    // Nombre o teléfono: lista con el nombre arriba y el teléfono abajo
+    window.RFCombo?.attach(document.getElementById('buscadorClientes'),
+        () => clientesBaseRecep().map(c => ({ valor: c.nombre, detalle: c.telefono || 'Sin teléfono' })), { detalleAbajo: true });
+    const popClientes = document.getElementById('popFechaClientesRecep');
+    window.RFFechaPop?.init(popClientes, () => { renderizarClientes(); setTimeout(actualizarLeyendasRecepcion, 0); });
+    document.getElementById('btnExportarClientesRecep')?.addEventListener('click', () => generarReporteRecepcion('excel', specClientesRecepcion(), 'cliente(s)'));
+    document.getElementById('btnImprimirClientesRecep')?.addEventListener('click', () => generarReporteRecepcion('pdf', specClientesRecepcion()));
+    document.getElementById('btnLimpiarClientesRecep')?.addEventListener('click', () => {
+        const b = document.getElementById('buscadorClientes'); if (b) { b.value = ''; b.rfComboSync?.(); }
+        const t = document.getElementById('filtroClientesRecep'); if (t) t.value = '';
+        if (popClientes) window.RFFechaPop?.limpiar(popClientes);
+        renderizarClientes();
+        setTimeout(actualizarLeyendasRecepcion, 0);
+    });
+    document.getElementById('buscadorStockRecepcion')?.addEventListener('input', () => renderizarStockRecepcion());
+    // Lista: nombre de la refacción arriba y su SKU chico abajo
+    window.RFCombo?.attach(document.getElementById('buscadorStockRecepcion'),
+        () => stockBaseRecepcion().map(item => ({ valor: nombrePiezaRecep(item), detalle: item.sku ? `SKU ${item.sku}` : 'Sin SKU' })), { detalleAbajo: true });
+    document.getElementById('btnLimpiarStockRecep')?.addEventListener('click', () => {
+        const b = document.getElementById('buscadorStockRecepcion'); if (b) { b.value = ''; b.rfComboSync?.(); }
+        [['filtroDisponibilidadStock', 'todos'], ['filtroCategoriaStock', ''], ['ordenarStock', 'nombre']].forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+        renderizarStockRecepcion();
+        setTimeout(actualizarLeyendasRecepcion, 0);
+    });
     document.getElementById('filtroDisponibilidadStock')?.addEventListener('change', renderizarStockRecepcion);
     document.getElementById('filtroCategoriaStock')?.addEventListener('change', renderizarStockRecepcion);
     document.getElementById('ordenarStock')?.addEventListener('change', renderizarStockRecepcion);
@@ -787,13 +855,29 @@ function conectarEventos() {
     document.getElementById('btnImprimirStockFiltrado')?.addEventListener('click', imprimirStockFiltradoRecepcion);
 
     // Ventas
-    document.getElementById('filtroVentasPeriodo')?.addEventListener('change', e => {
-        const rango = document.getElementById('ventasRango');
-        if (rango) rango.hidden = e.target.value !== 'periodo';
+    document.getElementById('filtroVentasMetodo')?.addEventListener('change', () => renderizarReporteVentas());
+    ['filtroVentasBusqueda', 'filtroVentasTecnico'].forEach(id => document.getElementById(id)?.addEventListener('input', () => renderizarReporteVentas()));
+    const popVentas = document.getElementById('popFechaVentas');
+    window.RFFechaPop?.init(popVentas, () => { renderizarReporteVentas(); setTimeout(actualizarLeyendasRecepcion, 0); });
+    // Técnico: nombre arriba, rol abajo
+    window.RFCombo?.attach(document.getElementById('filtroVentasTecnico'), () => {
+        const rol = new Map(listaTecnicosRecep.map(t => [t.nombre, normalizarTexto(t.rol).includes('ingeniero') ? 'Ingeniero' : 'Técnico']));
+        const nombres = new Set([...listaTecnicosRecep.map(t => t.nombre), ...listaOrdenesRecep.map(o => o.tecnico)].filter(Boolean));
+        return [...nombres].map(n => ({ valor: n, detalle: rol.get(n) || 'Sin rol registrado' }));
+    }, { detalleAbajo: true });
+    // Folio, cliente o equipo: cliente arriba, equipo abajo y folio chico a la derecha (de lo que cumple los demás filtros)
+    window.RFCombo?.attach(document.getElementById('filtroVentasBusqueda'), () => ordenesVentasBase().map(o => {
+        const cliente = String(o.cliente_nombre || '').trim() || 'Cliente';
+        const equipo = String(o.equipo || '').trim();
+        return { valor: [cliente, equipo, `#${o.folio}`].filter(Boolean).join(' · '), texto: cliente, detalle: equipo || 'Sin equipo', extra: `#${o.folio}` };
+    }), { detalleAbajo: true });
+    document.getElementById('btnLimpiarVentas')?.addEventListener('click', () => {
+        ['filtroVentasBusqueda', 'filtroVentasTecnico'].forEach(id => { const el = document.getElementById(id); if (el) { el.value = ''; el.rfComboSync?.(); } });
+        const m = document.getElementById('filtroVentasMetodo'); if (m) m.value = '';
+        if (popVentas) window.RFFechaPop?.limpiar(popVentas);
+        renderizarReporteVentas();
+        setTimeout(actualizarLeyendasRecepcion, 0);
     });
-    ['filtroVentasPeriodo', 'ventasDesde', 'ventasHasta', 'filtroVentasTecnico', 'filtroVentasMetodo', 'filtroVentasEstado']
-        .forEach(id => document.getElementById(id)?.addEventListener('change', renderizarReporteVentas));
-    document.getElementById('filtroVentasBusqueda')?.addEventListener('input', renderizarReporteVentas);
     document.getElementById('btnReporteVentasExcel')?.addEventListener('click', exportarVentasExcel);
     document.getElementById('btnImprimirVentas')?.addEventListener('click', imprimirReporteVentas);
 
@@ -1110,13 +1194,15 @@ function renderizarAgendaTecnicos(fechaISO) {
     // Vista predeterminada: resumen limpio por técnico (sin línea de tiempo), paginado
     const barraFiltros = document.getElementById('agendaFiltrosResumen');
     if (barraFiltros) barraFiltros.hidden = Boolean(filtroTecnico);
+    const btnVolver = document.getElementById('btnAgendaVolverResumen');
+    if (btnVolver) btnVolver.hidden = !filtroTecnico;
     if (!filtroTecnico) {
         const A = window.RFAgenda;
         const fBuscar = normalizarTexto(document.getElementById('agFiltroBuscar')?.value || '');
         const fRol = document.getElementById('agFiltroRol')?.value || '';
         const fEstado = document.getElementById('agFiltroEstado')?.value || '';
-        const fTurno = document.getElementById('agFiltroTurno')?.value || '';
-        const fOrden = document.getElementById('agFiltroOrden')?.value || 'libre';
+        const fTurno = '';
+        const fOrden = document.getElementById('agFiltroOrden')?.value || 'nombre';
         const ahoraF = new Date();
         const esHoyF = fecha === formatearFechaLocalISORecep(ahoraF);
         const minAhoraF = ahoraF.getHours() * 60 + ahoraF.getMinutes();
@@ -1143,10 +1229,9 @@ function renderizarAgendaTecnicos(fechaISO) {
         });
         const porNombre = (a, b) => a.tec.nombre.localeCompare(b.tec.nombre, 'es');
         if (fOrden === 'ocupado') filas.sort((a, b) => b.ocupacion - a.ocupacion || porNombre(a, b));
-        else if (fOrden === 'citas') filas.sort((a, b) => b.n - a.n || porNombre(a, b));
+        else if (fOrden === 'libre') filas.sort((a, b) => a.ocupacion - b.ocupacion || b.libreMin - a.libreMin || porNombre(a, b));
         else if (fOrden === 'proxima') filas.sort((a, b) => (a.proxima ? a.proxima.ini : 1e9) - (b.proxima ? b.proxima.ini : 1e9) || porNombre(a, b));
-        else if (fOrden === 'nombre') filas.sort(porNombre);
-        else if (fTurno) filas.sort((a, b) => b.libreMin - a.libreMin || porNombre(a, b));
+        else filas.sort(porNombre);
         const aHora = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
         linea.innerHTML = '<div class="agenda-resumen" id="agendaResumenCaja"></div>';
         if (!filas.length) {
@@ -1397,47 +1482,39 @@ function poblarCategoriasStock() {
     if (actual && categorias.includes(actual)) select.value = actual;
 }
 
-function obtenerStockFiltradoRecepcion() {
-    const busqueda = normalizarTexto(document.getElementById('buscadorStockRecepcion')?.value || '');
+// Piezas que cumplen disponibilidad y categoría (base de la tabla y de la lista del buscador)
+function stockBaseRecepcion() {
     const filtroDisp = document.getElementById('filtroDisponibilidadStock')?.value || 'todos';
     const filtroCat = document.getElementById('filtroCategoriaStock')?.value || '';
-    const orden = document.getElementById('ordenarStock')?.value || 'categoria';
-
-    let filtradas = listaInventarioRecep.filter(item => {
+    return listaInventarioRecep.filter(item => {
         const stock = Number(item.stock) || 0;
-        if (filtroDisp === 'disponible' && stock <= 0) return false;
         if (filtroDisp === 'bajo' && (stock < 1 || stock > 3)) return false;
         if (filtroDisp === 'agotado' && stock > 0) return false;
         if (filtroCat && String(item.categoria || '') !== filtroCat) return false;
-
-        if (!busqueda) return true;
-        const campos = [
-            item.sku,
-            item.nombre,
-            item.descripcion,
-            item.compatibilidad,
-            item.categoria,
-            item.proveedor
-        ].map(normalizarTexto).join(' ');
-        return campos.includes(busqueda);
+        return true;
     });
+}
 
-    filtradas = [...filtradas].sort((a, b) => {
-        if (orden === 'nombre') {
-            return String(a.nombre || a.descripcion || '').localeCompare(String(b.nombre || b.descripcion || ''), 'es', { sensitivity: 'base' });
-        }
-        if (orden === 'stock') {
-            return (Number(a.stock) || 0) - (Number(b.stock) || 0);
-        }
+function nombrePiezaRecep(item) {
+    return String(item.nombre || item.descripcion || '').trim() || 'Refacción';
+}
+
+function obtenerStockFiltradoRecepcion() {
+    // Buscador: solo nombre de la refacción o su SKU
+    const busqueda = normalizarTexto(document.getElementById('buscadorStockRecepcion')?.value || '');
+    const orden = document.getElementById('ordenarStock')?.value || 'nombre';
+    const porNombre = (a, b) => nombrePiezaRecep(a).localeCompare(nombrePiezaRecep(b), 'es', { sensitivity: 'base' });
+
+    const filtradas = stockBaseRecepcion().filter(item => !busqueda
+        || normalizarTexto(nombrePiezaRecep(item)).includes(busqueda)
+        || normalizarTexto(item.sku).includes(busqueda));
+
+    return filtradas.sort((a, b) => {
         if (orden === 'proveedor') {
-            return String(a.proveedor || '').localeCompare(String(b.proveedor || ''), 'es', { sensitivity: 'base' });
+            return String(a.proveedor || '').localeCompare(String(b.proveedor || ''), 'es', { sensitivity: 'base' }) || porNombre(a, b);
         }
-        const cat = String(a.categoria || '').localeCompare(String(b.categoria || ''), 'es', { sensitivity: 'base' });
-        if (cat !== 0) return cat;
-        return String(a.nombre || a.descripcion || '').localeCompare(String(b.nombre || b.descripcion || ''), 'es', { sensitivity: 'base' });
+        return porNombre(a, b);
     });
-
-    return filtradas;
 }
 
 function renderizarStockRecepcion(reiniciarVista = true) {
@@ -1511,7 +1588,7 @@ function specStockRecepcion() {
         descripcion: 'Existencias y precios de venta de refacciones según los filtros de la pantalla Stock.',
         archivo: 'RepairFlow_Stock',
         filtros: [
-            ['Búsqueda', filtro('buscadorStockRecepcion', 'Sin búsqueda')],
+            ['Refacción o SKU', filtro('buscadorStockRecepcion', 'Todas')],
             ['Disponibilidad', filtro('filtroDisponibilidadStock')],
             ['Categoría', filtro('filtroCategoriaStock')],
             ['Orden', filtro('ordenarStock')]
@@ -1677,43 +1754,37 @@ async function cargarEquiposListos() {
 }
 
 // Lista de Entregas y almacén con los filtros de la pantalla (tabla, métricas y reportes)
+// Equipos del estado elegido: Todos (listos + resguardo), Rezagados (listos con +15 días), Resguardo o Entregado
+function baseEntregasRecep() {
+    const filtro = document.getElementById('filtroResguardoEntregas')?.value || 'todos';
+    const listos = listaOrdenesRecep.filter(o => esOrdenListaParaEntrega(o) && !esOrdenEntregadaRecep(o) && !esOrdenResguardo(o));
+    if (filtro === 'rezagados') return listos.filter(o => calcularDiasEnEspera(o) >= 15);
+    // Entregado: solo lo entregado (sin cancelados ni resguardo)
+    if (filtro === 'entregados') return listaOrdenesRecep.filter(o => esOrdenEntregadaRecep(o) && !esOrdenResguardo(o) && !window.repairflowEstadoCancelado?.(o.estatus));
+    const resguardo = listaOrdenesRecep.filter(esOrdenResguardo);
+    if (filtro === 'abandonados') return resguardo;
+    return [...listos, ...resguardo];
+}
+
 function obtenerPendientesFiltradosRecep() {
-    const filtro = document.getElementById('filtroResguardoEntregas')?.value || 'activos';
-    const busqueda = normalizarTexto(document.getElementById('buscadorPendientes')?.value || '');
+    // Folio: solo los que empiezan con lo escrito (sin "#" ni espacios)
+    const folio = normalizarTexto(document.getElementById('entregasFolio')?.value || '').replace(/[#\s]/g, '');
+    // Cliente o equipo: lo elegido en la lista llega como "Cliente · Equipo"; cada parte debe coincidir
+    const partes = normalizarTexto(document.getElementById('buscadorPendientes')?.value || '').split('·').map(p => p.trim()).filter(Boolean);
 
-    let lista = [];
-
-    if (filtro === 'historial') {
-        lista = listaOrdenesRecep.filter(o => {
-            const estado = normalizarTexto(o.estatus);
-            return esOrdenEntregadaRecep(o) || esOrdenResguardo(o) || window.repairflowEstadoCancelado?.(o.estatus) || estado.includes('cancelado');
-        });
-    } else if (filtro === 'abandonados') {
-        lista = listaOrdenesRecep.filter(esOrdenResguardo);
-    } else {
-        lista = listaOrdenesRecep.filter(o =>
-            esOrdenListaParaEntrega(o) && !esOrdenEntregadaRecep(o) && !esOrdenResguardo(o)
-        );
-        if (filtro === 'rezagados') {
-            lista = lista.filter(o => calcularDiasEnEspera(o) >= 15);
-        }
-    }
-
-    if (busqueda) {
+    let lista = baseEntregasRecep();
+    if (folio) lista = lista.filter(o => normalizarTexto(o.folio).replace(/[#\s]/g, '').startsWith(folio));
+    if (partes.length) {
         lista = lista.filter(o => {
-            const texto = normalizarTexto([
-                o.folio,
-                o.cliente_nombre,
-                o.cliente_telefono,
-                o.equipo,
-                o.tipo_dispositivo,
-                o.falla,
-                o.diagnostico
-            ].join(' '));
-            return texto.includes(busqueda);
+            const texto = normalizarTexto([o.cliente_nombre, o.equipo].join(' '));
+            return partes.every(p => texto.includes(p));
         });
     }
 
+    // Entregados: lo más reciente primero
+    if ((document.getElementById('filtroResguardoEntregas')?.value || '') === 'entregados') {
+        return [...lista].sort((a, b) => String(fechaRegistroISO(b) || '').localeCompare(String(fechaRegistroISO(a) || '')));
+    }
     return [...lista].sort((a, b) => calcularDiasEnEspera(b) - calcularDiasEnEspera(a));
 }
 
@@ -1742,8 +1813,9 @@ function specEntregasRecepcion() {
         descripcion: 'Equipos listos, rezagados, en resguardo o históricos según los filtros de la pantalla Entregas y almacén.',
         archivo: 'RepairFlow_Entregas',
         filtros: [
-            ['Vista', filtro('filtroResguardoEntregas')],
-            ['Búsqueda', filtro('buscadorPendientes', 'Sin búsqueda')]
+            ['Estado', filtro('filtroResguardoEntregas')],
+            ['Folio (empieza con)', filtro('entregasFolio', 'Todos')],
+            ['Cliente / equipo', filtro('buscadorPendientes', 'Todos')]
         ],
         resumen: [
             { etiqueta: 'Equipos', valor: filas.length, tipo: 'numero' },
@@ -1777,8 +1849,9 @@ function actualizarLeyendasRecepcion() {
         const leyendas = panel.querySelectorAll('[data-rf-leyenda]');
         if (!leyendas.length) return;
         const partes = [];
-        panel.querySelectorAll('.toolbar-row select, .toolbar-row input').forEach(el => {
-            if (el.closest('[hidden]')) return;
+        panel.querySelectorAll('.toolbar-row select, .toolbar-row input, .toolbar-row .rf-pop-label').forEach(el => {
+            if (el.classList.contains('rf-pop-label')) { const t = el.textContent.trim(); if (t) partes.push(t); return; }
+            if (el.closest('[hidden]') || el.closest('.rf-pop-panel')) return;
             if (el.tagName === 'SELECT') {
                 const txt = (el.selectedOptions[0]?.textContent || '').trim();
                 if (txt && !/^ordenar/i.test(txt)) partes.push(txt);
@@ -1833,15 +1906,16 @@ function renderizarPendientes(reiniciarVista = true) {
         } else if (dias >= 15) {
             badgeTiempo = `<span class="badge-pending"><i class="fa-solid fa-bell"></i> ${dias} días • Rezagado</span>`;
         }
-        if (filtro === 'historial') {
-            badgeTiempo = `<span class="badge-pending">${escaparHTML(orden.estatus || 'Histórico')}</span>`;
+        const entregada = esOrdenEntregadaRecep(orden);
+        if (entregada) {
+            badgeTiempo = `<span class="badge-success"><i class="fa-solid fa-check"></i> ${escaparHTML(orden.estatus || 'Entregado')}</span>`;
         }
 
         let accion = '';
-        const recordatorio = !esResguardo && filtro !== 'historial'
+        const recordatorio = !esResguardo && !entregada
             ? `<button type="button" onclick="enviarRecordatorioWhatsApp('${escaparHTML(orden.folio)}')" class="btn-whatsapp-mini"><i class="fa-brands fa-whatsapp"></i> Enviar recordatorio</button>`
             : '';
-        if (filtro === 'historial') {
+        if (entregada) {
             accion = `<button type="button" class="btn-custom-secondary" onclick="abrirHistorialCliente('${codificarParaAttr(claveCliente(orden))}')"><i class="fa-solid fa-clock-rotate-left"></i> Ver historial</button>`;
         } else if (esResguardo) {
             accion = `<span class="badge-danger"><i class="fa-solid fa-box-archive"></i> En resguardo</span>`;
@@ -2033,48 +2107,42 @@ window.cobrarYEntregar = async function (folio) {
 // =========================================================
 // SALDOS Y ABONOS
 // =========================================================
-function ordenesSaldosFiltradas() {
-    const busqueda = normalizarTexto(document.getElementById('buscadorSaldosOrden')?.value || '');
+// Órdenes que cumplen estado del saldo y fecha de ingreso (base de la tabla y de la lista cliente/equipo)
+function ordenesSaldosBase() {
     const filtro = document.getElementById('filtroEstadoSaldo')?.value || 'todos';
-    const periodo = document.getElementById('filtroPeriodoSaldos')?.value || 'todo';
-    const hoy = new Date();
-    const hoyISO = formatearFechaLocalISORecep(hoy);
-    let desde = '';
-    let hasta = hoyISO;
-    if (periodo === 'hoy') desde = hoyISO;
-    if (periodo === 'semana') desde = formatearFechaLocalISORecep(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6, 12));
-    if (periodo === 'mes') desde = formatearFechaLocalISORecep(new Date(hoy.getFullYear(), hoy.getMonth(), 1, 12));
-    if (periodo === 'mes_anterior') {
-        desde = formatearFechaLocalISORecep(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1, 12));
-        hasta = formatearFechaLocalISORecep(new Date(hoy.getFullYear(), hoy.getMonth(), 0, 12));
-    }
-    if (periodo === 'anio') desde = formatearFechaLocalISORecep(new Date(hoy.getFullYear(), 0, 1, 12));
-    if (periodo === 'rango') {
-        desde = document.getElementById('saldosDesde')?.value || '';
-        hasta = document.getElementById('saldosHasta')?.value || '9999-12-31';
-    }
-    const filtraFecha = periodo !== 'todo' && (desde || periodo === 'rango');
-
+    const { desde, hasta } = window.RFFechaPop?.rango(document.getElementById('popFechaSaldos')) || { desde: '', hasta: '' };
     return listaOrdenesRecep.filter(o => {
         const { restante } = obtenerMontosOrden(o);
         if (filtro === 'pendiente' && restante <= 0) return false;
         if (filtro === 'liquidado' && restante > 0) return false;
-        const fecha = fechaRegistroISO(o);
-        if (filtraFecha && (!fecha || (desde && fecha < desde) || fecha > hasta)) return false;
-        if (!busqueda) return true;
-        return normalizarTexto([o.folio, o.cliente_nombre, o.equipo, o.cliente_telefono].join(' ')).includes(busqueda);
+        if (desde || hasta) {
+            const fecha = fechaRegistroISO(o);
+            if (!fecha || (desde && fecha < desde) || (hasta && fecha > hasta)) return false;
+        }
+        return true;
+    });
+}
+
+function ordenesSaldosFiltradas() {
+    // Folio: solo los que empiezan con lo escrito (sin "#" ni espacios)
+    const folio = normalizarTexto(document.getElementById('saldosFolio')?.value || '').replace(/[#\s]/g, '');
+    // Cliente o equipo: lo elegido en la lista llega como "Cliente · Equipo"; cada parte debe coincidir
+    const partes = normalizarTexto(document.getElementById('buscadorSaldosOrden')?.value || '').split('·').map(p => p.trim()).filter(Boolean);
+    return ordenesSaldosBase().filter(o => {
+        if (folio && !normalizarTexto(o.folio).replace(/[#\s]/g, '').startsWith(folio)) return false;
+        if (partes.length) {
+            const texto = normalizarTexto([o.cliente_nombre, o.equipo].join(' '));
+            if (!partes.every(p => texto.includes(p))) return false;
+        }
+        return true;
     }).sort((a, b) => String(fechaRegistroISO(b)).localeCompare(String(fechaRegistroISO(a)))
         || String(b.folio).localeCompare(String(a.folio), 'es', { numeric: true }));
 }
 
 function etiquetaPeriodoSaldos() {
-    const periodo = document.getElementById('filtroPeriodoSaldos')?.value || 'todo';
-    if (periodo === 'rango') {
-        const fmt = v => v ? new Date(`${v}T12:00:00`).toLocaleDateString('es-MX', { dateStyle: 'short' }) : '';
-        const d = document.getElementById('saldosDesde')?.value, h = document.getElementById('saldosHasta')?.value;
-        return `${fmt(d) || 'Inicio'} a ${fmt(h) || 'hoy'}`;
-    }
-    return ({ todo: 'Histórico completo', hoy: 'Hoy', semana: 'Últimos 7 días', mes: 'Este mes', mes_anterior: 'Mes anterior', anio: 'Este año' })[periodo] || 'Histórico completo';
+    const sel = document.getElementById('filtroPeriodoSaldos');
+    if (sel?.value === 'todo') return 'Todo el historial';
+    return sel?.selectedOptions[0]?.textContent || 'Este mes';
 }
 
 function renderizarControlSaldos(reiniciarVista = true) {
@@ -2156,9 +2224,10 @@ function specSaldosRecepcion() {
         descripcion: 'Estado de cuenta de las órdenes según la búsqueda, el estado y el periodo de la pantalla Saldos.',
         archivo: 'RepairFlow_Saldos',
         filtros: [
-            ['Búsqueda', filtro('buscadorSaldosOrden', 'Sin búsqueda')],
-            ['Estado', filtro('filtroEstadoSaldo')],
-            ['Periodo', etiquetaPeriodoSaldos()]
+            ['Folio (empieza con)', filtro('saldosFolio', 'Todos')],
+            ['Cliente / equipo', filtro('buscadorSaldosOrden', 'Todos')],
+            ['Fecha de ingreso', etiquetaPeriodoSaldos()],
+            ['Estado', filtro('filtroEstadoSaldo')]
         ],
         resumen: [
             { etiqueta: 'Órdenes', valor: filas.length, tipo: 'numero' },
@@ -2396,34 +2465,92 @@ function construirClientes() {
     });
 }
 
+// Clientes que cumplen tipo (saldo / recurrentes) y fecha de visita (vinieron al menos una vez en el periodo)
+function clientesBaseRecep() {
+    const tipo = document.getElementById('filtroClientesRecep')?.value || '';
+    const { desde, hasta } = window.RFFechaPop?.rango(document.getElementById('popFechaClientesRecep')) || { desde: '', hasta: '' };
+    return construirClientes().filter(c => {
+        if (tipo === 'saldo' && !(c.saldo > 0)) return false;
+        if (tipo === 'recurrentes' && c.visitas < 2) return false;
+        if (desde || hasta) {
+            return c.ordenes.some(o => {
+                const f = fechaRegistroISO(o);
+                return f && (!desde || f >= desde) && (!hasta || f <= hasta);
+            });
+        }
+        return true;
+    });
+}
+
+// Más el buscador: nombre, o teléfono por sus dígitos
+function clientesFiltradosRecep() {
+    const busqueda = normalizarTexto(document.getElementById('buscadorClientes')?.value || '');
+    let clientes = clientesBaseRecep();
+    if (busqueda) {
+        const digitos = busqueda.replace(/\D/g, '');
+        clientes = clientes.filter(c => normalizarTexto(c.nombre).includes(busqueda)
+            || (digitos.length >= 3 && String(c.telefono).replace(/\D/g, '').includes(digitos)));
+    }
+    return clientes;
+}
+
+// Visitas (órdenes) de un cliente dentro de la fecha elegida; sin fecha = todas
+function visitasEnPeriodoRecep(c) {
+    const { desde, hasta } = window.RFFechaPop?.rango(document.getElementById('popFechaClientesRecep')) || { desde: '', hasta: '' };
+    if (!desde && !hasta) return c.ordenes.length;
+    return c.ordenes.filter(o => { const f = fechaRegistroISO(o); return f && (!desde || f >= desde) && (!hasta || f <= hasta); }).length;
+}
+
+// Métricas del panel lateral según los filtros (mismas que el reporte)
+function actualizarMetricasClientesRecep(lista) {
+    const poner = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    poner('kpiClientesTotal', String(lista.length));
+    poner('kpiClientesSaldo', formatearMoneda(lista.reduce((s, c) => s + (c.saldo > 0 ? c.saldo : 0), 0)));
+    poner('kpiClientesConSaldo', String(lista.filter(c => c.saldo > 0).length));
+    poner('kpiClientesVisitas', String(lista.reduce((s, c) => s + visitasEnPeriodoRecep(c), 0)));
+}
+
+function specClientesRecepcion() {
+    const lista = clientesFiltradosRecep();
+    const filtro = (id, vacio) => window.RFReporte.textoFiltro(id, vacio);
+    const filas = lista.map(c => [c.nombre, c.telefono || '', c.correo || '', visitasEnPeriodoRecep(c), c.visitas, c.ultima || '', c.saldo > 0 ? c.saldo : 0]);
+    const suma = i => filas.reduce((s, f) => s + (Number(f[i]) || 0), 0);
+    return {
+        titulo: 'Reporte de clientes',
+        descripcion: 'Clientes, visitas y saldo pendiente según los filtros de la pantalla Clientes.',
+        archivo: 'RepairFlow_Clientes',
+        filtros: [
+            ['Nombre o teléfono', filtro('buscadorClientes', 'Todos')],
+            ['Fecha de visita', document.querySelector('#popFechaClientesRecep .rf-pop-label')?.textContent || 'Todo el historial'],
+            ['Clientes', filtro('filtroClientesRecep')]
+        ],
+        resumen: [
+            { etiqueta: 'Clientes', valor: filas.length, tipo: 'numero' },
+            { etiqueta: 'Saldo pendiente', valor: suma(6), tipo: 'moneda' },
+            { etiqueta: 'Con saldo', valor: filas.filter(f => f[6] > 0).length, tipo: 'numero' },
+            { etiqueta: 'Visitas en el periodo', valor: suma(3), tipo: 'numero' }
+        ],
+        columnas: [
+            { titulo: 'Cliente', tipo: 'texto', ancho: 28 },
+            { titulo: 'Teléfono', tipo: 'texto', ancho: 15 },
+            { titulo: 'Correo', tipo: 'texto', ancho: 28, pdf: false },
+            { titulo: 'Visitas en el periodo', tipo: 'numero', ancho: 12 },
+            { titulo: 'Visitas totales', tipo: 'numero', ancho: 12 },
+            { titulo: 'Última visita', tipo: 'fecha', ancho: 14 },
+            { titulo: 'Saldo pendiente', tipo: 'moneda', ancho: 15, total: true }
+        ],
+        filas
+    };
+}
+
 function renderizarClientes(reiniciarVista = true) {
     const tbody = document.getElementById('tablaClientes');
     if (!tbody) return;
     if (reiniciarVista) window.repairflowResetPagina('recepcion-clientes');
 
-    const busqueda = normalizarTexto(document.getElementById('buscadorClientes')?.value || '');
-    let clientes = construirClientes();
-
-    if (busqueda) {
-        const digitos = busqueda.replace(/\D/g, '');
-        clientes = clientes.filter(c => {
-            return normalizarTexto(c.nombre).includes(busqueda) ||
-                (digitos && String(c.telefono).replace(/\D/g, '').includes(digitos));
-        });
-    }
-
-    const tipo = document.getElementById('filtroClientesRecep')?.value || '';
-    if (tipo) {
-        const hoy = new Date();
-        const desde = tipo === 'mes'
-            ? formatearFechaLocalISORecep(new Date(hoy.getFullYear(), hoy.getMonth(), 1, 12))
-            : formatearFechaLocalISORecep(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6, 12));
-        clientes = clientes.filter(c => {
-            if (tipo === 'saldo') return c.saldo > 0;
-            if (tipo === 'recurrentes') return c.visitas >= 2;
-            return Boolean(c.ultima) && c.ultima >= desde;
-        });
-    }
+    let clientes = clientesFiltradosRecep();
+    actualizarMetricasClientesRecep(clientes);
+    setTimeout(actualizarLeyendasRecepcion, 0);
 
     if (clientes.length === 0) {
         document.getElementById('paginadorClientesRecepcion')?.replaceChildren();
@@ -2448,7 +2575,7 @@ function renderizarClientes(reiniciarVista = true) {
                 <td style="text-align:center;">
                     <button type="button" class="btn-custom-secondary" style="font-size:0.72rem; padding:5px 9px;"
                         onclick="abrirHistorialCliente('${codificarParaAttr(c.clave)}')">
-                        <i class="fa-solid fa-clock-rotate-left"></i> Ver historial
+                        <i class="fa-solid fa-clock-rotate-left"></i> Historial
                     </button>
                 </td>
             </tr>
@@ -2807,31 +2934,32 @@ function llenarTicket(datos) {
 // =========================================================
 // REPORTE DE VENTAS
 // =========================================================
+// Fechas del panel de fecha de Ventas ('' = sin límite) y su etiqueta legible
 function rangoVentas() {
-    const periodo = document.getElementById('filtroVentasPeriodo')?.value || 'mes';
-    const hoy = new Date();
-    let desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 12, 0, 0);
-    let hasta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 12, 0, 0);
+    const pop = document.getElementById('popFechaVentas');
+    const { periodo, desde, hasta } = window.RFFechaPop?.rango(pop) || { periodo: 'todo', desde: '', hasta: '' };
+    const fmt = v => new Date(`${v}T12:00:00`).toLocaleDateString('es-MX', { dateStyle: 'short' });
+    let etiqueta = 'Todo el historial';
+    if (desde && hasta) etiqueta = desde === hasta ? fmt(desde) : `${fmt(desde)} a ${fmt(hasta)}`;
+    else if (desde) etiqueta = `Desde ${fmt(desde)}`;
+    else if (hasta) etiqueta = `Hasta ${fmt(hasta)}`;
+    return { periodo, desde, hasta, etiqueta, nombre: pop?.querySelector('.rf-pop-label')?.textContent || etiqueta };
+}
 
-    if (periodo === 'semana') {
-        desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6, 12, 0, 0);
-    } else if (periodo === 'mes') {
-        desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1, 12, 0, 0);
-    } else if (periodo === 'anio') {
-        desde = new Date(hoy.getFullYear(), 0, 1, 12, 0, 0);
-    } else if (periodo === 'periodo') {
-        const d = document.getElementById('ventasDesde')?.value;
-        const h = document.getElementById('ventasHasta')?.value;
-        if (d) desde = new Date(`${d}T12:00:00`);
-        if (h) hasta = new Date(`${h}T12:00:00`);
-        if (hasta < desde) [desde, hasta] = [hasta, desde];
-    }
-
-    return {
-        desde: formatearFechaLocalISORecep(desde),
-        hasta: formatearFechaLocalISORecep(hasta),
-        etiqueta: `${desde.toLocaleDateString('es-MX', { dateStyle: 'short' })} a ${hasta.toLocaleDateString('es-MX', { dateStyle: 'short' })}`
-    };
+// Órdenes con cobro que cumplen fecha, técnico y método (base de la tabla y de la lista del buscador)
+function ordenesVentasBase() {
+    const rango = rangoVentas();
+    const tecnico = normalizarTexto(document.getElementById('filtroVentasTecnico')?.value || '');
+    const metodo = document.getElementById('filtroVentasMetodo')?.value || '';
+    return listaOrdenesRecep.filter(o => {
+        const fecha = fechaRegistroISO(o);
+        if (rango.desde || rango.hasta) {
+            if (!fecha || (rango.desde && fecha < rango.desde) || (rango.hasta && fecha > rango.hasta)) return false;
+        }
+        if (tecnico && !normalizarTexto(o.tecnico).includes(tecnico)) return false;
+        if (metodo && categoriaMetodo(o.metodo_pago) !== metodo) return false;
+        return montoCobradoOrden(o) > 0;
+    });
 }
 
 function esVentaConProducto(orden) {
@@ -2842,29 +2970,19 @@ function esVentaConProducto(orden) {
 
 function obtenerVentas() {
     const rango = rangoVentas();
-    const tecnico = normalizarTexto(document.getElementById('filtroVentasTecnico')?.value || '');
-    const metodo = document.getElementById('filtroVentasMetodo')?.value || '';
-    const estatus = normalizarTexto(document.getElementById('filtroVentasEstado')?.value || '');
-    const busqueda = normalizarTexto(document.getElementById('filtroVentasBusqueda')?.value || '');
+    // Lo elegido en la lista llega como "Cliente · Equipo · #folio"; cada parte debe coincidir
+    const partes = normalizarTexto(document.getElementById('filtroVentasBusqueda')?.value || '')
+        .split('·').map(p => p.replace(/#/g, '').trim()).filter(Boolean);
 
     const filas = [];
 
-    listaOrdenesRecep.forEach(o => {
+    ordenesVentasBase().forEach(o => {
         const fecha = fechaRegistroISO(o);
-        if (!fecha || fecha < rango.desde || fecha > rango.hasta) return;
-        if (tecnico && !normalizarTexto(o.tecnico).includes(tecnico)) return;
-        if (metodo && categoriaMetodo(o.metodo_pago) !== metodo) return;
-        const estadoOrden = normalizarTexto(o.estatus || 'recibido');
-        if (estatus && estadoOrden !== estatus) {
-            const grupoSeleccionado = window.repairflowGrupoEstado?.(estatus);
-            const grupoOrden = window.repairflowGrupoEstado?.(o.estatus);
-            if (!grupoSeleccionado || grupoSeleccionado !== grupoOrden || !['resguardo', 'cancelado'].includes(grupoSeleccionado)) return;
+        if (partes.length) {
+            const texto = normalizarTexto(`${o.folio} ${o.cliente_nombre} ${o.equipo}`);
+            if (!partes.every(p => texto.includes(p))) return;
         }
-        if (busqueda && !normalizarTexto(`${o.folio} ${o.cliente_nombre} ${o.cliente_telefono} ${o.equipo} ${o.tipo_dispositivo} ${o.falla} ${o.diagnostico}`).includes(busqueda)) return;
-
-
         const cobrado = montoCobradoOrden(o);
-        if (cobrado <= 0) return;
 
         filas.push({
             fecha,
@@ -2956,11 +3074,10 @@ function specVentasRecepcion() {
         descripcion: `Cobros registrados del ${rango.etiqueta} según los filtros de la pantalla Ventas.`,
         archivo: 'RepairFlow_Ventas',
         filtros: [
-            ['Periodo', `${filtro('filtroVentasPeriodo')} (${rango.etiqueta})`],
-            ['Técnico', filtro('filtroVentasTecnico')],
-            ['Método de pago', filtro('filtroVentasMetodo')],
-            ['Estatus', filtro('filtroVentasEstado')],
-            ['Búsqueda', filtro('filtroVentasBusqueda', 'Sin búsqueda')]
+            ['Fecha', rango.nombre === rango.etiqueta ? rango.etiqueta : `${rango.nombre} (${rango.etiqueta})`],
+            ['Folio, cliente o equipo', filtro('filtroVentasBusqueda', 'Todos')],
+            ['Técnico', filtro('filtroVentasTecnico', 'Todos los técnicos')],
+            ['Método de pago', filtro('filtroVentasMetodo')]
         ],
         resumen: [
             { etiqueta: 'Total cobrado', valor: total, tipo: 'moneda' },

@@ -511,18 +511,96 @@
         .agenda-picker-button { width:100%; margin-top:6px; }
         .agenda-picker-summary { display:block; min-height:1em; margin-top:5px; color:#64748b; font-size:.68rem; }
         .agenda-slot-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; max-height:260px; overflow:auto; padding:2px; }
-        /* Línea del día de "Asignar cita": espacios libres reales al minuto */
-        .rf-linea-dia { grid-column:1/-1; display:flex; flex-direction:column; gap:5px; }
-        .rf-seg { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; box-sizing:border-box; padding:7px 12px; border-radius:8px; font:inherit; font-size:.78rem; text-align:left; }
-        .rf-seg b { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:700; }
-        .rf-seg small { font-size:.7rem; white-space:nowrap; }
-        .rf-seg-libre { border:1px solid #bae6fd; background:#e0f2fe; color:#0369a1; font-weight:600; cursor:pointer; }
-        .rf-seg-libre:hover { background:#d4edfc; border-color:#7dd3fc; }
-        .rf-seg-libre.activo { background:#e0f2fe; border-color:#38bdf8; box-shadow:inset 0 0 0 1px #38bdf8; color:#0369a1; }
-        .rf-seg-libre small { color:#0284c7; font-weight:500; }
-        .rf-seg-cita { background:#f1f5f9; border:1px solid #e2e8f0; border-left:3px solid #94a3b8; color:#475569; }
-        .rf-seg-cita small { color:#94a3b8; }
-        .rf-seg-pasado { background:#f8fafc; border:1px solid #f1f5f9; color:#94a3b8; }
+        /* Desplegable con búsqueda */
+        .rf-combo { position: relative; min-width: 0; }
+        .rf-combo > input { width: 100%; padding-right: 30px !important; text-overflow: ellipsis; }
+        .rf-combo-btn, .rf-combo-clear {
+            position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+            width: 24px; height: 24px; border: 0; background: transparent; border-radius: 6px;
+            color: #94a3b8; font-size: .68rem; cursor: pointer; display: grid; place-items: center;
+        }
+        .rf-combo-btn:hover, .rf-combo-clear:hover { background: #f1f5f9; color: #334155; }
+        .rf-combo-clear { display: none; }
+        .rf-combo.tiene-valor .rf-combo-clear { display: grid; }
+        .rf-combo.tiene-valor .rf-combo-btn { display: none; }
+        .rf-combo.tiene-valor > input { border-color: #93c5fd; background: #eff6ff; }
+        .rf-combo.abierto .rf-combo-btn i { transform: rotate(180deg); }
+        .rf-combo-list {
+            position: absolute; z-index: 60; left: 0; top: calc(100% + 4px);
+            min-width: 100%; width: max-content; max-width: 300px; max-height: 236px; overflow-y: auto; overflow-x: hidden;
+            margin: 0; padding: 4px; list-style: none;
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 9px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, .14);
+        }
+        .rf-combo-list li {
+            display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+            padding: 7px 9px; border-radius: 6px; font-size: .78rem; color: #0f172a; cursor: pointer;
+        }
+        .rf-combo-list li small { color: #94a3b8; font-size: .68rem; white-space: nowrap; flex: none; }
+        .rf-combo-list li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rf-combo-list li.activo, .rf-combo-list li[role="option"]:hover { background: #eff6ff; }
+        .rf-combo-list li.sel { color: #1d4ed8; font-weight: 700; }
+        .rf-combo-list li.rf-combo-empty { color: #94a3b8; font-size: .74rem; cursor: default; }
+        .rf-combo-list.rf-combo-list-2l { max-width: 340px; }
+        .rf-combo-list-2l li { flex-direction: column; align-items: flex-start; gap: 1px; }
+        .rf-combo-list-2l li > span { max-width: 100%; font-weight: 600; }
+        .rf-combo-list-2l li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: .7rem; color: #64748b; }
+        /* Entregas / almacén: folio corto, cliente/equipo más ancho, estado */
+        .rf-filtros-entregas { display: grid !important; grid-template-columns: 110px minmax(220px, 1fr) 190px auto; gap: 8px; align-items: center; }
+        /* Saldos y abonos: folio corto, cliente/equipo, fecha, estado y limpiar */
+        .rf-filtros-saldos { display: grid !important; grid-template-columns: 100px minmax(170px, 1fr) minmax(150px, 170px) minmax(160px, 180px) auto; gap: 8px; align-items: center; }
+        .rf-filtros-saldos > *, .rf-filtros-saldos .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        .rf-filtros-saldos .rf-btn-limpiar { width: auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .rf-filtros-saldos .rf-combo-list { max-width: 400px; }
+        .rf-filtros-saldos .rf-pop-panel { left: auto; right: 0; }
+        #tab-saldos .card-header-custom { flex-wrap: wrap; row-gap: 8px; }
+        #tab-saldos .card-header-custom > .rf-filtros-saldos { flex: 1 1 100%; width: 100%; grid-template-columns: 86px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.15fr) auto; }
+        #tab-saldos .rf-filtros-saldos .rf-pop-panel { left: 0; right: auto; }
+        /* Clientes: nombre/teléfono, fecha de visita, tipo y limpiar */
+        .rf-filtros-clientes { display: grid !important; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.15fr) minmax(0, 1.1fr) auto; gap: 8px; align-items: center; }
+        #tab-clientes .card-header-custom { flex-wrap: wrap; row-gap: 8px; }
+        #tab-clientes .card-header-custom > .rf-filtros-clientes { flex: 1 1 100%; width: 100%; }
+        .rf-filtros-clientes > *, .rf-filtros-clientes .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        .rf-filtros-clientes .rf-btn-limpiar { width: auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .rf-filtros-clientes .rf-combo-list { max-width: 340px; }
+        /* Stock: refacción/SKU, disponibilidad, categoría, orden y limpiar */
+        .rf-filtros-stock { display: grid !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+        .rf-filtros-stock > *, .rf-filtros-stock .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        .rf-filtros-stock .rf-btn-limpiar { width: auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .rf-filtros-stock .rf-combo-list { max-width: 380px; }
+        .rf-filtros-stock .rf-combo-list small { font-size: .68rem; }
+        #tab-inventario .card-header-custom { flex-wrap: wrap; row-gap: 8px; }
+        #tab-inventario .card-header-custom > .rf-filtros-stock { flex: 1 1 100%; width: 100%; }
+        @media (max-width: 1400px) {
+            .rf-filtros-stock { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+            .rf-filtros-stock > .rf-combo, .rf-filtros-stock > #buscadorStockRecepcion { grid-row: 1; grid-column: 1 / span 9; }
+            .rf-filtros-stock > .rf-btn-limpiar { grid-row: 1; grid-column: 10 / span 3; width: 100%; }
+            .rf-filtros-stock > select { grid-column: span 4; }
+        }
+        .rf-btn-stock-bajo { width: 100%; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 12px; border-color: #fcd34d; background: #fffbeb; color: #92400e; font-weight: 600; }
+        .rf-btn-stock-bajo:hover { background: #fef3c7; border-color: #f59e0b; }
+        /* Ventas: buscador, fecha, técnico, método y limpiar */
+        .rf-filtros-ventas { display: grid !important; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, .85fr) auto !important; gap: 8px; align-items: center; }
+        .rf-filtros-ventas > *, .rf-filtros-ventas .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        .rf-filtros-ventas .rf-btn-limpiar { width: auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .rf-filtros-ventas .rf-combo-list { max-width: 400px; }
+        @media (max-width: 1400px) {
+            .rf-filtros-ventas { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) auto !important; }
+            .rf-filtros-ventas > .rf-combo:first-child, .rf-filtros-ventas > #filtroVentasBusqueda { grid-row: 1; grid-column: 1 / -1; }
+            .rf-filtros-ventas > .rf-btn-limpiar { grid-row: 2; grid-column: 4; width: auto; }
+            .rf-filtros-ventas > #popFechaVentas { grid-row: 2; grid-column: 1; }
+            .rf-filtros-ventas > .rf-combo:nth-child(3) { grid-row: 2; grid-column: 2; }
+            .rf-filtros-ventas > #filtroVentasMetodo { grid-row: 2; grid-column: 3; }
+        }
+        /* Lista con folio chico y tenue a la derecha del cliente */
+        .rf-combo-list li > span:has(> .rf-combo-extra) { display: flex; align-self: stretch; align-items: center; justify-content: space-between; gap: 10px; }
+        .rf-combo-list .rf-combo-extra { flex: none; margin-left: auto; font-style: normal; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .66rem; font-weight: 600; color: #6b8fc7; background: #f1f6fd; border-radius: 5px; padding: 1px 6px; }
+        .rf-filtros-entregas .rf-combo-list { max-width: 400px; }
+        .rf-filtros-entregas .rf-btn-limpiar { width: auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .rf-filtros-entregas > *, .rf-filtros-entregas .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        /* Tablas a pantalla completa: si la página está llena, las filas se reparten el alto (sin hueco abajo) */
+        .rf-fit .rf-filas-llenas > table { height: 100%; }
+        .rf-fit .rf-filas-llenas > table > thead > tr { height: 1px; }
         /* Línea del día de "Asignar cita": espacios libres reales al minuto */
         .rf-linea-dia { grid-column:1/-1; display:flex; flex-direction:column; gap:5px; }
         .rf-seg { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; box-sizing:border-box; padding:7px 12px; border-radius:8px; font:inherit; font-size:.78rem; text-align:left; }
@@ -1214,13 +1292,17 @@
         #tab-saldos .table-custom th:nth-child(3) { width:18%; }
         #tab-saldos .table-custom th:nth-child(4) { width:18%; }
         #tab-saldos .table-custom th:nth-child(5) { width:18%; }
-        #tab-clientes .table-custom th:nth-child(1) { width:30%; }
-        #tab-clientes .table-custom th:nth-child(2) { width:16%; }
-        #tab-clientes .table-custom th:nth-child(3) { width:10%; }
-        #tab-clientes .table-custom th:nth-child(4) { width:16%; }
-        #tab-clientes .table-custom th:nth-child(5) { width:14%; }
-        #tab-clientes .table-custom th:nth-child(6) { width:14%; }
+        #tab-clientes .table-custom th:nth-child(1) { width:29%; }
+        #tab-clientes .table-custom th:nth-child(2) { width:17%; }
+        #tab-clientes .table-custom th:nth-child(3) { width:11%; }
+        #tab-clientes .table-custom th:nth-child(4) { width:15%; }
+        #tab-clientes .table-custom th:nth-child(5) { width:13%; }
+        #tab-clientes .table-custom th:nth-child(6) { width:15%; }
         #tab-clientes .table-custom td, #tab-clientes .table-custom th { white-space: nowrap; }
+        /* Con panel lateral: tabla fija para que quepa sin barra horizontal */
+        #tab-clientes .table-custom { table-layout: fixed; width: 100%; }
+        #tab-clientes .table-custom td:first-child strong { display: block; overflow: hidden; text-overflow: ellipsis; }
+        #tab-clientes .table-custom td, #tab-clientes .table-custom th { overflow: hidden; text-overflow: ellipsis; padding-left: 8px; padding-right: 8px; }
         #tab-inventario .table-custom th:nth-child(1) { width:45%; }
         #tab-inventario .table-custom th:nth-child(2) { width:32%; }
         #tab-inventario .table-custom th:nth-child(3) { width:23%; }
@@ -1371,7 +1453,20 @@
         .modo-resumen .modal-abono-body > p,
         .modo-resumen .agenda-picker-controls[style*="margin-bottom:0"] { display: none !important; }
         .selector-filtros { display: none; }
-        .agenda-filtros:not([hidden]) { display: grid; grid-template-columns: minmax(150px, 1.3fr) repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; flex: none; }
+        .agenda-filtros:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 8px; margin: 0 0 10px; flex: none; }
+        .agenda-filtros .rf-btn-limpiar { width: auto; height: 34px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .agenda-filtros > *, .agenda-filtros .rf-combo > input { min-width: 0 !important; width: 100%; box-sizing: border-box; }
+        .agenda-filtros .rf-combo-list { max-width: 320px; }
+        .agenda-filtros #agFiltroBuscar { height: 34px; padding: 0 30px 0 10px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; color: #334155; font: inherit; font-size: .78rem; outline: none; }
+        .agenda-filtros #agFiltroBuscar:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59,130,246,.12); }
+        @media (max-width: 1400px) {
+            .agenda-filtros:not([hidden]) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+            .agenda-filtros > .rf-combo, .agenda-filtros > #agFiltroBuscar { grid-row: 1; grid-column: 1 / span 9; }
+            .agenda-filtros > .rf-btn-limpiar { grid-row: 1; grid-column: 10 / span 3; width: 100%; }
+            .agenda-filtros > select { grid-column: span 4; }
+        }
+        .agenda-volver-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: .78rem; white-space: nowrap; }
+        .agenda-volver-btn[hidden] { display: none; }
         @media (max-width: 900px) { .agenda-filtros:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .modo-resumen .selector-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
         /* Buscador a lado del día, mitad y mitad (solo mientras se elige ingeniero) */
@@ -1516,9 +1611,6 @@
 .agenda-picker-error { color: #b91c1c !important; font-weight: 600; }
 @media (max-width: 760px) { .agenda-horas-libres { grid-template-columns: 1fr 1fr !important; } .agenda-horas-libres > div:last-child { grid-column: 1 / -1; } }
 /* Ventas: filtros ordenados; las fechas solo aparecen con "Elegir fechas..." */
-#ventasRango { grid-column: span 2; }
-#ventasRango input { flex: 1; min-width: 0; width: auto; }
-#filtroVentasBusqueda { grid-column: 1 / -1; }
 .rf-rango-fechas { display: inline-flex; gap: 6px; align-items: center; }
 .rf-rango-fechas[hidden] { display: none !important; }
 .rf-rango-fechas input { width: 132px; }
@@ -1542,11 +1634,11 @@
 
 /* ===== Columna derecha compacta (Entregas, Saldos, Stock, Ventas): igual que el administrador ===== */
 @media (min-width: 1000px) and (min-height: 560px) {
-    :is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja).tab-panel.rf-fit .rf-body { grid-template-columns: minmax(0, 1fr) 330px !important; }
+    :is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja, #tab-clientes).tab-panel.rf-fit .rf-body { grid-template-columns: minmax(0, 1fr) 330px !important; }
 }
-:is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja) .rf-rail > .rf-rail-grow { flex: 0 0 auto !important; }
-:is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja) .rf-rail > .rf-rail-card:not(.rf-rail-grow) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-:is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja) .rf-rail-actions.rf-report-2 { grid-template-columns: 1fr; gap: 8px; }
+:is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja, #tab-clientes) .rf-rail > .rf-rail-grow { flex: 0 0 auto !important; }
+:is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja, #tab-clientes) .rf-rail > .rf-rail-card:not(.rf-rail-grow) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+:is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja, #tab-clientes) .rf-rail-actions.rf-report-2 { grid-template-columns: 1fr; gap: 8px; }
 .fin-kpi-list { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .fin-kpi { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px; min-height: 0; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
 .fin-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1570,7 +1662,7 @@
 .fin-kpi.fin-morado .fin-kpi-top > span i { background: #ede9fe; color: #6d28d9; }
 /* Nunca encimar: las tarjetas no se encogen por debajo de su contenido; si no cabe, la columna hace scroll */
 .fin-kpi { flex: 1 0 auto !important; min-height: min-content; }
-.fin-kpi-list, :is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja) .rf-rail > .rf-rail-card { min-height: min-content !important; }/* Pantallas bajas (laptops chicas o zoom): todo más compacto para que quepa */
+.fin-kpi-list, :is(#tab-pendientes, #tab-saldos, #tab-inventario, #tab-caja, #tab-clientes) .rf-rail > .rf-rail-card { min-height: min-content !important; }/* Pantallas bajas (laptops chicas o zoom): todo más compacto para que quepa */
 @media (min-width: 1000px) and (min-height: 560px) and (max-height: 780px) {
     body:has(.tab-panel.rf-fit.active) .content-area { padding: 10px 14px; }
     body:has(.tab-panel.rf-fit.active) footer { padding: 4px 22px; }
@@ -1795,14 +1887,18 @@
                         <i class="fa-solid fa-clock-rotate-left" style="color: #2563eb;"></i>
                         <span>Entregas y almacén</span>
                     </div>
-                    <div class="toolbar-row">
-                        <input type="text" id="buscadorPendientes" placeholder="Buscar cliente, folio o equipo..." style="min-width: 210px;">
-                        <select id="filtroResguardoEntregas">
-                            <option value="activos" selected>Listos para entrega</option>
+                    <div class="toolbar-row rf-filtros-entregas">
+                        <!-- Folio: solo los que empiezan con lo escrito -->
+                        <input type="text" id="entregasFolio" placeholder="Folio" inputmode="numeric" autocomplete="off" aria-label="Buscar por folio">
+                        <!-- Cliente o equipo: escribir o elegir de la lista (cliente con su equipo) -->
+                        <input type="text" id="buscadorPendientes" placeholder="Cliente o equipo" autocomplete="off" aria-label="Buscar por cliente o equipo">
+                        <select id="filtroResguardoEntregas" aria-label="Estado">
+                            <option value="todos" selected>Todos</option>
                             <option value="rezagados">Rezagados (+15 días)</option>
                             <option value="abandonados">Resguardo / almacén</option>
-                            <option value="historial">Historial de órdenes</option>
+                            <option value="entregados">Entregado</option>
                         </select>
+                        <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarEntregas" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                     </div>
                 </div>
 
@@ -1859,26 +1955,52 @@
                         <i class="fa-solid fa-money-bill-transfer" style="color: #2563eb;"></i>
                         <span>Saldos y abonos</span>
                     </div>
-                    <div class="toolbar-row">
-                        <input type="text" id="buscadorSaldosOrden" placeholder="Buscar por folio, cliente o equipo..." style="min-width: 230px;">
-                        <select id="filtroPeriodoSaldos" aria-label="Filtrar saldos por periodo">
-                            <option value="todo">Todo el periodo</option>
-                            <option value="hoy">Hoy</option>
-                            <option value="semana">Últimos 7 días</option>
-                            <option value="mes" selected>Este mes</option>
-                            <option value="mes_anterior">Mes anterior</option>
-                            <option value="anio">Este año</option>
-                            <option value="rango">Elegir fechas...</option>
-                        </select>
-                        <span id="saldosRango" class="rf-rango-fechas" hidden>
-                            <input type="date" id="saldosDesde" aria-label="Desde">
-                            <input type="date" id="saldosHasta" aria-label="Hasta">
-                        </span>
-                        <select id="filtroEstadoSaldo">
+                    <div class="toolbar-row rf-filtros-saldos">
+                        <!-- Folio: solo los que empiezan con lo escrito -->
+                        <input type="text" id="saldosFolio" placeholder="Folio" inputmode="numeric" autocomplete="off" aria-label="Buscar por folio">
+                        <!-- Cliente o equipo: escribir o elegir de la lista (cliente con su equipo) -->
+                        <input type="text" id="buscadorSaldosOrden" placeholder="Cliente o equipo" autocomplete="off" aria-label="Buscar por cliente o equipo">
+                        <!-- Fecha de ingreso: mismo panel que el resto del sistema -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaSaldos" data-por-defecto="mes">
+                            <button type="button" class="rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label">Este mes</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de ingreso" hidden>
+                                <div class="rf-pop-title">Fecha de ingreso</div>
+                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="saldosDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="saldosHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a la fecha por defecto (Este mes)"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="filtroPeriodoSaldos" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Hoy</option>
+                                <option value="ayer">Ayer</option>
+                                <option value="semana_actual">Esta semana</option>
+                                <option value="mes" selected>Este mes</option>
+                                <option value="mes_pasado">Mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo">Todo el historial</option>
+                            </select>
+                        </div>
+                        <select id="filtroEstadoSaldo" aria-label="Estado del saldo">
                             <option value="todos">Todas las órdenes</option>
-                            <option value="pendiente" selected>Con saldo pendiente</option>
+                            <option value="pendiente" selected>Pendientes</option>
                             <option value="liquidado">Liquidadas</option>
                         </select>
+                        <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarSaldos" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                     </div>
                 </div>
 
@@ -1925,21 +2047,57 @@
              PESTAÑA 4: CLIENTES E HISTORIAL
              ========================================================= -->
         <div id="tab-clientes" class="tab-panel rf-fit">
+          <div class="rf-body">
             <div class="card-custom rf-main rf-fit-card">
                 <div class="card-header-custom">
                     <div class="header-title-group" title="Verifica si el cliente realmente vino antes y revisa sus equipos.">
                         <i class="fa-solid fa-users" style="color: #2563eb;"></i>
                         <span>Clientes e historial de visitas</span>
                     </div>
-                    <div class="toolbar-row">
-                        <input type="text" id="buscadorClientes" placeholder="Buscar cliente por nombre o teléfono..." style="min-width: 240px;">
+                    <div class="toolbar-row rf-filtros-clientes">
+                        <!-- Nombre o teléfono: escribir o elegir de la lista (nombre arriba, teléfono abajo) -->
+                        <input type="text" id="buscadorClientes" placeholder="Nombre o teléfono" autocomplete="off" aria-label="Buscar cliente por nombre o teléfono">
+                        <!-- Fecha de visita: mismo panel que el resto del sistema -->
+                        <div class="rf-pop rf-pop-fecha" id="popFechaClientesRecep" data-por-defecto="todo">
+                            <button type="button" class="rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                                <i class="fa-regular fa-calendar"></i><span class="rf-pop-label">Todo el historial</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                            </button>
+                            <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha de visita" hidden>
+                                <div class="rf-pop-title">Fecha de visita</div>
+                                <div class="rf-pop-chips">
+                                    <button type="button" data-periodo="hoy">Hoy</button>
+                                    <button type="button" data-periodo="ayer">Ayer</button>
+                                    <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                    <button type="button" data-periodo="mes">Este mes</button>
+                                    <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                    <button type="button" data-periodo="todo">Todo el historial</button>
+                                </div>
+                                <div class="rf-pop-title">Rango personalizado</div>
+                                <div class="rf-pop-range">
+                                    <label>Desde<input type="date" id="clientesRecepDesde" data-rango="desde"></label>
+                                    <label>Hasta<input type="date" id="clientesRecepHasta" data-rango="hasta"></label>
+                                </div>
+                                <div class="rf-pop-actions">
+                                    <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a todo el historial"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                    <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                                </div>
+                            </div>
+                            <select id="periodoClientesRecep" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                                <option value="hoy">Hoy</option>
+                                <option value="ayer">Ayer</option>
+                                <option value="semana_actual">Esta semana</option>
+                                <option value="mes">Este mes</option>
+                                <option value="mes_pasado">Mes pasado</option>
+                                <option value="rango">Rango personalizado</option>
+                                <option value="todo" selected>Todo el historial</option>
+                            </select>
+                        </div>
                         <select id="filtroClientesRecep" aria-label="Filtrar clientes">
                             <option value="">Todos los clientes</option>
                             <option value="saldo">Con saldo pendiente</option>
                             <option value="recurrentes">Recurrentes (2+ visitas)</option>
-                            <option value="mes">Vinieron este mes</option>
-                            <option value="semana">Vinieron en 7 días</option>
                         </select>
+                        <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarClientesRecep" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                     </div>
                 </div>
 
@@ -1951,7 +2109,7 @@
                                 <th>Teléfono</th>
                                 <th style="text-align:center;">Visitas</th>
                                 <th>Última visita</th>
-                                <th style="text-align:right;">Saldo pendiente</th>
+                                <th style="text-align:right;">Saldo</th>
                                 <th style="text-align:center;">Historial</th>
                             </tr>
                         </thead>
@@ -1962,6 +2120,26 @@
                 </div>
                 <div class="preview-pagination" id="paginadorClientesRecepcion"></div>
             </div>
+            <div class="rf-rail">
+                <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
+                <div class="card-custom rf-rail-card">
+                    <div class="rf-rail-title"><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</div>
+                    <div class="fin-kpi-list">
+                        <div class="fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-users"></i> Clientes <small>Clientes en la lista</small></span><strong id="kpiClientesTotal">0</strong></div></div>
+                        <div class="fin-kpi fin-azul"><div class="fin-kpi-top"><span><i class="fa-solid fa-hand-holding-dollar"></i> Saldo pendiente <small>Lo que deben estos clientes</small></span><strong id="kpiClientesSaldo">$0.00</strong></div></div>
+                        <div class="fin-kpi fin-ambar"><div class="fin-kpi-top"><span><i class="fa-solid fa-bell"></i> Con saldo <small>Clientes que deben algo</small></span><strong id="kpiClientesConSaldo">0</strong></div></div>
+                        <div class="fin-kpi"><div class="fin-kpi-top"><span><i class="fa-solid fa-door-open"></i> Visitas <small>Órdenes en el periodo</small></span><strong id="kpiClientesVisitas">0</strong></div></div>
+                    </div>
+                </div>
+                <div class="card-custom rf-rail-card rf-rail-grow">
+                    <div class="rf-rail-title"><i class="fa-solid fa-file-lines"></i> Reporte de clientes</div>
+                    <div class="rf-rail-actions rf-report-2">
+                        <button type="button" class="btn-custom-secondary" id="btnExportarClientesRecep"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button type="button" class="btn-custom-secondary" id="btnImprimirClientesRecep"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+            </div>
+          </div>
         </div>
 
         <!-- =========================================================
@@ -1975,23 +2153,22 @@
                         <i class="fa-solid fa-boxes-stacked" style="color: #2563eb;"></i>
                         <span>Stock</span>
                     </div>
-                    <div class="toolbar-row">
-                        <input type="text" id="buscadorStockRecepcion" placeholder="Buscar pieza, SKU o modelo..." style="min-width: 220px;">
-                        <select id="filtroDisponibilidadStock">
+                    <div class="toolbar-row rf-filtros-stock">
+                        <!-- Refacción o SKU: escribir o elegir de la lista (nombre arriba, SKU chico abajo) -->
+                        <input type="text" id="buscadorStockRecepcion" placeholder="Refacción o SKU" autocomplete="off" aria-label="Buscar refacción por nombre o SKU">
+                        <select id="filtroDisponibilidadStock" aria-label="Disponibilidad">
                             <option value="todos">Todas las piezas</option>
-                            <option value="disponible">Con existencias</option>
                             <option value="bajo">Stock bajo (1-3)</option>
                             <option value="agotado">Agotadas</option>
                         </select>
-                        <select id="filtroCategoriaStock">
+                        <select id="filtroCategoriaStock" aria-label="Categoría">
                             <option value="">Todas las categorías</option>
                         </select>
-                        <select id="ordenarStock">
-                            <option value="categoria">Ordenar: categoría</option>
-                            <option value="nombre">Ordenar: nombre</option>
-                            <option value="stock">Ordenar: stock</option>
+                        <select id="ordenarStock" aria-label="Ordenar">
+                            <option value="nombre">Ordenar: refacción</option>
                             <option value="proveedor">Ordenar: proveedor</option>
                         </select>
+                        <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarStockRecep" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                     </div>
                 </div>
 
@@ -2012,6 +2189,8 @@
                 <div class="preview-pagination" id="paginadorStockRecepcion"></div>
             </div>
             <div class="rf-rail">
+                <!-- Stock bajo general: no depende de los filtros, por eso va antes del aviso -->
+                <button type="button" class="btn-custom-secondary rf-btn-stock-bajo" id="btnImprimirStockBajo" title="Todas las piezas con 1 a 3 en existencia, sin importar los filtros"><i class="fa-solid fa-triangle-exclamation"></i> Ver stock bajo</button>
                 <p class="rf-leyenda-filtros rf-leyenda-top"><i class="fa-solid fa-circle-info"></i> Métricas y reporte según los filtros: <b data-rf-leyenda></b></p>
                 <div class="card-custom rf-rail-card">
                     <div class="rf-rail-title"><i class="fa-solid fa-chart-simple"></i> Resumen filtrado</div>
@@ -2026,7 +2205,6 @@
                     <div class="rf-rail-actions rf-report-2">
                         <button type="button" class="btn-custom-secondary" id="btnExportarStockFiltrado"><i class="fa-solid fa-file-excel"></i> Excel</button>
                         <button type="button" class="btn-custom-secondary" id="btnImprimirStockFiltrado"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-                        <button type="button" class="btn-custom-secondary" id="btnImprimirStockBajo"><i class="fa-solid fa-triangle-exclamation"></i> Ver stock bajo</button>
                     </div>
                 </div>
             </div>
@@ -2047,18 +2225,21 @@
                         <h3 id="encabezadoCalendarioTecnicos" class="agenda-dia-titulo">Agenda</h3>
                     </div>
                     <div class="agenda-controles">
-                        <select id="agendaTecnicoFiltro" class="form-control-custom" aria-label="Técnico">
+                        <!-- Guarda el técnico abierto (se elige tocando su fila); ya no se muestra como filtro -->
+                        <select id="agendaTecnicoFiltro" class="form-control-custom" aria-label="Técnico" hidden>
                             <option value="">Resumen de todos</option>
                         </select>
+                        <button type="button" id="btnAgendaVolverResumen" class="btn-custom-secondary agenda-volver-btn" hidden><i class="fa-solid fa-arrow-left"></i> Volver a todos</button>
                         <input type="date" id="calendarioFechaFiltro" class="form-control-custom" aria-label="Fecha de la agenda">
                     </div>
                 </div>
                 <div class="agenda-filtros selector-filtros" id="agendaFiltrosResumen">
-                    <label class="selector-filtro-buscar"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="agFiltroBuscar" placeholder="Buscar técnico..." autocomplete="off"></label>
+                    <!-- Técnico: escribir o elegir de la lista (nombre arriba, rol abajo) -->
+                    <input type="text" id="agFiltroBuscar" placeholder="Técnico o ingeniero" autocomplete="off" aria-label="Buscar técnico o ingeniero">
                     <select id="agFiltroRol" aria-label="Rol"><option value="">Todos los roles</option><option value="ingeniero">Solo ingenieros</option><option value="tecnico">Solo técnicos</option></select>
-                    <select id="agFiltroEstado" aria-label="Ocupación del día"><option value="">Cualquier ocupación (0–100%)</option><option value="espacio">Con espacio (menos de 50%)</option><option value="ocupado">Ocupados (50% o más)</option><option value="lleno">Llenos (90% o más)</option></select>
-                    <select id="agFiltroTurno" aria-label="Turno"><option value="">Cualquier horario</option><option value="manana">Libre en la mañana</option><option value="tarde">Libre en la tarde</option></select>
-                    <select id="agFiltroOrden" aria-label="Ordenar"><option value="libre">Más libres</option><option value="ocupado">Más ocupados</option><option value="citas">Más citas</option><option value="proxima">Próxima cita</option><option value="nombre">Nombre A–Z</option></select>
+                    <select id="agFiltroEstado" aria-label="Ocupación del día"><option value="">Cualquier ocupación</option><option value="espacio">Con espacio (menos de 50%)</option><option value="ocupado">Ocupados (50% o más)</option><option value="lleno">Llenos (90% o más)</option></select>
+                    <select id="agFiltroOrden" aria-label="Ordenar lista"><option value="nombre" selected>Ordenar: A–Z</option><option value="libre">Ordenar: más libres primero</option><option value="ocupado">Ordenar: más ocupados primero</option><option value="proxima">Ordenar: próxima cita</option></select>
+                    <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarAgendaFiltros" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                 </div>
                 <div id="cuerpoCalendarioTecnicos" class="agenda-timeline" aria-live="polite"></div>
                 <div id="agendaResumenPager" class="preview-pagination agenda-pager"></div>
@@ -2097,34 +2278,57 @@
                     <small id="ventasResumenFiltros" class="rf-header-note"></small>
                 </div>
 
-                <div class="toolbar-row rf-filters-row">
-                    <select id="filtroVentasPeriodo">
-                        <option value="dia">Diario (hoy)</option>
-                        <option value="semana">Semanal (últimos 7 días)</option>
-                        <option value="mes" selected>Este mes</option>
-                        <option value="anio">Anual (este año)</option>
-                        <option value="periodo">Elegir fechas...</option>
-                    </select>
-                    <span id="ventasRango" class="rf-rango-fechas" hidden>
-                        <input type="date" id="ventasDesde" title="Desde" aria-label="Desde">
-                        <input type="date" id="ventasHasta" title="Hasta" aria-label="Hasta">
-                    </span>
-                    <select id="filtroVentasTecnico"><option value="">Todos los técnicos</option></select>
-                    <select id="filtroVentasEstado" aria-label="Filtrar ventas por estatus">
-                        <option value="">Todos los estatus</option>
-                        <option value="recibido">Recibido</option>
-                        <option value="en proceso">En proceso</option>
-                        <option value="listo">Listo para entrega</option>
-                        <option value="entregado">Entregado</option>
-                        <option value="cancelado">Cancelado</option>
-                    </select>
-                    <select id="filtroVentasMetodo">
+                <div class="toolbar-row rf-filters-row rf-filtros-ventas">
+                    <!-- Folio, cliente o equipo: escribir o elegir (cliente, equipo y folio chico) -->
+                    <input type="text" id="filtroVentasBusqueda" placeholder="Folio, cliente o equipo" autocomplete="off" aria-label="Buscar ventas por folio, cliente o equipo">
+                    <!-- Fecha del cobro: mismo panel que el resto del sistema; por defecto últimos 7 días -->
+                    <div class="rf-pop rf-pop-fecha" id="popFechaVentas" data-por-defecto="semana">
+                        <button type="button" class="rf-pop-btn" aria-haspopup="dialog" aria-expanded="false">
+                            <i class="fa-regular fa-calendar"></i><span class="rf-pop-label">Últimos 7 días</span><i class="fa-solid fa-chevron-down rf-pop-caret"></i>
+                        </button>
+                        <div class="rf-pop-panel" role="dialog" aria-label="Filtrar por fecha" hidden>
+                            <div class="rf-pop-title">Fecha</div>
+                            <div class="rf-pop-chips">
+                                <button type="button" data-periodo="hoy">Hoy</button>
+                                <button type="button" data-periodo="ayer">Ayer</button>
+                                <button type="button" data-periodo="semana">Últimos 7 días</button>
+                                <button type="button" data-periodo="semana_actual">Esta semana</button>
+                                <button type="button" data-periodo="mes">Este mes</button>
+                                <button type="button" data-periodo="mes_pasado">Mes pasado</button>
+                                <button type="button" data-periodo="anio">Este año</button>
+                                <button type="button" data-periodo="todo">Todo el historial</button>
+                            </div>
+                            <div class="rf-pop-title">Rango personalizado</div>
+                            <div class="rf-pop-range">
+                                <label>Desde<input type="date" id="ventasDesde" data-rango="desde"></label>
+                                <label>Hasta<input type="date" id="ventasHasta" data-rango="hasta"></label>
+                            </div>
+                            <div class="rf-pop-actions">
+                                <button type="button" class="rf-pop-link rf-pop-limpiar-fecha" title="Regresa a los últimos 7 días"><i class="fa-solid fa-xmark"></i> Limpiar fecha</button>
+                                <button type="button" class="rf-pop-apply">Aplicar rango</button>
+                            </div>
+                        </div>
+                        <select id="filtroVentasPeriodo" class="rf-pop-periodo" hidden aria-hidden="true" tabindex="-1">
+                            <option value="hoy">Hoy</option>
+                            <option value="ayer">Ayer</option>
+                            <option value="semana" selected>Últimos 7 días</option>
+                            <option value="semana_actual">Esta semana</option>
+                            <option value="mes">Este mes</option>
+                            <option value="mes_pasado">Mes pasado</option>
+                            <option value="anio">Este año</option>
+                            <option value="rango">Rango personalizado</option>
+                            <option value="todo">Todo el historial</option>
+                        </select>
+                    </div>
+                    <!-- Técnico: escribir o elegir de la lista -->
+                    <input type="text" id="filtroVentasTecnico" placeholder="Todos los técnicos" autocomplete="off" aria-label="Técnico">
+                    <select id="filtroVentasMetodo" aria-label="Método de pago">
                         <option value="">Todos los métodos</option>
                         <option value="Efectivo">Efectivo</option>
                         <option value="Tarjeta">Tarjeta</option>
                         <option value="Transferencia">Transferencia</option>
                     </select>
-                    <input type="search" id="filtroVentasBusqueda" placeholder="Buscar folio, cliente o equipo..." aria-label="Buscar ventas">
+                    <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarVentas" title="Limpiar filtros"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
                 </div>
                 <div class="rf-table-wrap" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px;">
                     <table class="table-custom">
@@ -2374,7 +2578,6 @@
                     <div class="stock-bajo-pager" id="paginadorStockBajo"></div>
                 </div>
                 <div class="no-print stock-bajo-acciones">
-                    <button type="button" class="btn-custom-secondary" onclick="cerrarModalStockBajo()">Cerrar</button>
                     <button type="button" class="btn-custom-primary" id="btnPdfStockBajo"><i class="fa-solid fa-file-pdf"></i> Descargar PDF</button>
                 </div>
             </div>
@@ -2454,10 +2657,12 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="script.js?v=20261210307000"></script>
+    <script src="script.js?v=20261210339000"></script>
     <script src="reportes.js?v=20261210010445"></script>
     <script src="rf-taller.js?v=20261210010445"></script>
-    <script src="recepcion.js?v=20261210307000"></script>
+    <script src="rf-combo.js?v=20261210339000"></script>
+<script src="rf-fecha-pop.js?v=20261210339000"></script>
+<script src="recepcion.js?v=20261210339000"></script>
     <script>
         function cambiarPestanaRecepcion(idPestana) {
             document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
