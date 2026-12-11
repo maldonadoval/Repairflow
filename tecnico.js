@@ -726,10 +726,11 @@ function obtenerDiasSemanaLunesASabado(fechaReferencia) {
   const diffALunes = diaSemana === 0 ? -6 : 1 - diaSemana;
   copia.setDate(copia.getDate() + diffALunes);
 
-  const nombresDias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  // Semana completa (lunes a domingo): las flechas recorren día por día y el día elegido siempre debe tener su cuadrito
+  const nombresDias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const dias = [];
 
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const d = new Date(copia.getFullYear(), copia.getMonth(), copia.getDate() + i, 12, 0, 0);
     const iso = formatearFechaLocalISO(d);
     const diaNum = d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
@@ -777,7 +778,7 @@ function renderizarCalendarioPersonalTecnico() {
   const diaISO = formatearFechaLocalISO(fechaDia);
   const hoyISO = formatearFechaLocalISO(new Date());
 
-  // Tira de la semana (lunes a sábado)
+  // Tira de la semana (lunes a domingo)
   semana.innerHTML = obtenerDiasSemanaLunesASabado(fechaDia).map(dia => {
     const n = citasDelDiaTecnico(dia.iso).length;
     const numero = Number(dia.iso.slice(8, 10));
