@@ -1965,7 +1965,9 @@ function specStockBajoRecepcion() {
 document.addEventListener('click', e => {
     const pag = e.target.closest('[data-pag-stock-bajo]');
     if (pag && !pag.disabled) { stockBajoVista.pagina = Number(pag.dataset.pagStockBajo); renderizarVistaStockBajo(); return; }
-    if (e.target.closest('#btnPdfStockBajo')) { if (window.RFReporte?.pdfDirecto) window.RFReporte.pdfDirecto(specStockBajoRecepcion()); else generarReporteRecepcion('pdf', specStockBajoRecepcion()); }
+    // Igual que los demás reportes: Excel directo; PDF con la vista previa del sistema (desde ahí se descarga o imprime)
+    if (e.target.closest('#btnExcelStockBajo')) { generarReporteRecepcion('excel', specStockBajoRecepcion(), 'pieza(s)'); return; }
+    if (e.target.closest('#btnPdfStockBajo')) { cerrarModalStockBajo(); generarReporteRecepcion('pdf', specStockBajoRecepcion()); }
 });
 
 window.cerrarModalStockBajo = function () {

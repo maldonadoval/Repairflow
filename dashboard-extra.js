@@ -854,23 +854,35 @@
             .sort((a, b) => numero(a.stock) - numero(b.stock) || normalizar(nombreProducto(a)).localeCompare(normalizar(nombreProducto(b)), 'es'));
     }
 
+    // Ventana de stock bajo: vista paginada (8 filas) + Excel y PDF, igual que los demás reportes
     async function abrirStockBajoAdmin() {
         await cargarRefacciones();
         const lista = obtenerStockBajo();
-        const tbody = document.getElementById('adminListaStockBajo');
         const resumen = document.getElementById('adminStockBajoResumen');
 
         if (resumen) {
+            const agotadas = lista.filter(i => numero(i.stock) === 0).length;
             resumen.textContent = lista.length
-                ? `${lista.length} refacción(es) con 3 piezas o menos.`
+                ? `${lista.length} refacción(es) con 3 piezas o menos · ${agotadas} agotada(s).`
                 : 'Sin alertas de stock por el momento.';
         }
+        window.repairflowResetPagina?.('admin-stock-bajo');
+        renderStockBajoAdmin();
+        abrirModal('modalStockBajoAdmin');
+    }
 
+    function renderStockBajoAdmin() {
+        const lista = obtenerStockBajo();
+        const tbody = document.getElementById('adminListaStockBajo');
         if (tbody) {
             if (!lista.length) {
                 tbody.innerHTML = '<tr><td colspan="7" class="admin-empty">No hay refacciones con stock bajo.</td></tr>';
+                document.getElementById('paginadorStockBajoAdmin')?.replaceChildren();
             } else {
-                tbody.innerHTML = lista.map((item) => {
+                const visibles = window.repairflowPaginar
+                    ? window.repairflowPaginar('admin-stock-bajo', lista, 8, 'paginadorStockBajoAdmin', renderStockBajoAdmin)
+                    : lista;
+                tbody.innerHTML = visibles.map((item) => {
                     const stock = numero(item.stock);
                     const sugerido = Math.max(1, 5 - stock);
                     return `
@@ -886,11 +898,9 @@
                 }).join('');
             }
         }
-
-        abrirModal('modalStockBajoAdmin');
     }
 
-    function imprimirStockBajoAdmin() {
+    function specStockBajoAdmin() {
         const lista = obtenerStockBajo();
         const filas = lista.map(item => {
             const stock = numero(item.stock);
@@ -898,7 +908,7 @@
             return [item.sku || '', nombreProducto(item), obtenerNombreCategoriaLegible(item.categoria), item.proveedor || 'Sin proveedor',
                 stock, stock === 0 ? 'Agotado' : 'Stock bajo', sugerido, numero(item.precio_compra), sugerido * numero(item.precio_compra)];
         });
-        generarReporteAdmin('pdf', {
+        return {
             titulo: 'Refacciones por reordenar',
             descripcion: 'Piezas con 3 unidades o menos. La cantidad sugerida repone hasta 5 unidades por pieza.',
             archivo: 'RepairFlow_Stock_Bajo',
@@ -916,8 +926,15 @@
             ],
             filas,
             agruparPor: 3
-        });
+        };
     }
+
+    // El PDF abre la vista previa del sistema (desde ahí se descarga o imprime); se cierra la ventana de stock primero
+    function imprimirStockBajoAdmin() {
+        cerrarModal('modalStockBajoAdmin');
+        generarReporteAdmin('pdf', specStockBajoAdmin());
+    }
+    function exportarStockBajoAdmin() { generarReporteAdmin('excel', specStockBajoAdmin(), 'pieza(s)'); }
 
     // =========================================================
     // CLIENTES: AGRUPACIÓN, BÚSQUEDA, ORDEN E HISTORIAL
@@ -2251,6 +2268,7 @@
         poblarFiltroCargaTecnicos();
 
         const { activas, filtradas } = obtenerCargaTrabajoFiltradaAdmin();
+        if (vistaTecnicosActual === 'carga') actualizarKpisTecnicosAdmin();
         const visibles = window.repairflowPaginar('admin-workload', filtradas, 5, 'paginadorCargaAdmin', () => cargarCargaTrabajoActiva(false));
 
         if (resumen) {
@@ -2315,6 +2333,7 @@
 
         const lista = tecnicosFiltradosAdmin();
         actualizarBadgePendientes();
+        if (vistaTecnicosActual === 'personal') actualizarKpisTecnicosAdmin();
 
         if (!lista.length) {
             tbody.innerHTML = '<tr><td colspan="5" class="admin-empty">No hay técnicos ni ingenieros que coincidan con los filtros.</td></tr>';
@@ -2573,6 +2592,7 @@
         actualizarBadgePendientes();
 
         const { todas, filtradas } = pendientesFiltradosAdmin();
+        if (vistaTecnicosActual === 'pendientes') actualizarKpisTecnicosAdmin();
         const resumen = document.getElementById('pendientesResumen');
         if (resumen) resumen.textContent = `${filtradas.length} de ${todas.length} equipo(s) esperando técnico.`;
 
@@ -2738,8 +2758,67 @@
 
     }
 
+    // Tarjetas de "Equipo técnico": muestran lo mismo que la tabla visible, con sus filtros
+    var vistaTecnicosActual = 'personal';
+    function actualizarKpisTecnicosAdmin() {
+        const cont = document.getElementById('kpisTecnicosAdmin');
+        if (!cont) return;
+        const kpi = (icono, titulo, sub, valor, pie, acento) => `<div class="rf-kpi fin-kpi${acento ? ' rf-kpi-accent' : ''}">
+                <div class="fin-kpi-top"><span><i class="fa-solid ${icono}"></i> ${esc(titulo)} <small>${esc(sub)}</small></span><strong class="mono-text">${valor}</strong></div>
+                ${pie ? `<div class="fin-kpi-pie"><span>${esc(pie)}</span></div>` : ''}
+            </div>`;
+        const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+        const desglosePuesto = roles => {
+            const tec = roles.filter(r => r === 'tecnico').length;
+            const ing = roles.filter(r => r === 'ingeniero').length;
+            return `${plural(tec, 'técnico', 'técnicos')} · ${plural(ing, 'ingeniero', 'ingenieros')}`;
+        };
+
+        if (vistaTecnicosActual === 'carga') {
+            const { activas, filtradas } = obtenerCargaTrabajoFiltradaAdmin();
+            const sinAsignar = filtradas.filter(o => !o.tecnico || normalizar(o.tecnico) === 'sin asignar').length;
+            const listas = filtradas.filter(o => normalizar(o.estatus).includes('listo')).length;
+            const personas = new Map();
+            filtradas.forEach(o => {
+                const rol = rolDeTecnicoOrden(o.tecnico);
+                if (rol) personas.set(normalizar(o.tecnico), rol);
+            });
+            cont.innerHTML = kpi('fa-list-check', 'Órdenes en taller', 'Según los filtros', filtradas.length, `de ${activas.length} activas · ${listas} listas para entrega`, true)
+                + kpi('fa-user-gear', 'Personal con carga', 'Con órdenes en la tabla', personas.size, desglosePuesto([...personas.values()]))
+                + kpi('fa-user-clock', 'Sin asignar', 'Órdenes sin técnico/ingeniero', sinAsignar, '');
+            return;
+        }
+
+        if (vistaTecnicosActual === 'pendientes') {
+            const { todas, filtradas } = pendientesFiltradosAdmin();
+            const hoy = isoLocalAdmin(new Date());
+            const urgentes = filtradas.filter(x => prioridadPendiente(x.orden) === 'urgente').length;
+            const garantia = filtradas.filter(x => prioridadPendiente(x.orden) === 'garantia').length;
+            const vencidas = filtradas.filter(x => x.orden.fecha_cita && String(x.orden.fecha_cita).slice(0, 10) < hoy).length;
+            const sinCita = filtradas.filter(x => !x.orden.fecha_cita).length;
+            cont.innerHTML = kpi('fa-user-clock', 'Pendientes de asignar', 'Según los filtros', filtradas.length, `de ${todas.length} esperando técnico`, true)
+                + kpi('fa-bolt', 'Urgentes', 'Prioridad alta', urgentes, `${garantia} de garantía`)
+                + kpi('fa-calendar-xmark', 'Citas vencidas', 'Ya pasó la fecha', vencidas, `${sinCita} sin cita`);
+            return;
+        }
+
+        // Personal y carga
+        const lista = tecnicosFiltradosAdmin();
+        const rolSel = document.getElementById('filtroRolTecnicosAdmin')?.value || '';
+        const tituloPersonal = rolSel === 'tecnico' ? 'Técnicos' : rolSel === 'ingeniero' ? 'Ingenieros' : 'Técnicos e ingenieros';
+        const activos = lista.filter(t => t.activo).length;
+        const asignadas = lista.reduce((s, t) => s + (t.ordenesActivas || []).length, 0);
+        const finalizadas = lista.reduce((s, t) => s + t.finalizadas, 0);
+        const roles = lista.map(t => normalizar(t.rol));
+        cont.innerHTML = kpi('fa-users-gear', tituloPersonal, 'Según los filtros', lista.length,
+                `${rolSel ? '' : desglosePuesto(roles) + ' · '}${plural(activos, 'activo', 'activos')}`, true)
+            + kpi('fa-laptop-medical', 'Órdenes asignadas', 'Activas en manos de este personal', asignadas, '')
+            + kpi('fa-check-double', 'Finalizadas', 'Total de este personal', finalizadas, '');
+    }
+
     // Vista de la pestaña Técnicos: una sola tabla a la vez
     function mostrarVistaTecnicosAdmin(vista) {
+        vistaTecnicosActual = vista;
         document.querySelectorAll('[data-vista-tecnicos]').forEach(boton => {
             const activo = boton.dataset.vistaTecnicos === vista;
             boton.classList.toggle('active', activo);
@@ -2750,6 +2829,7 @@
         });
         if (vista === 'carga') cargarCargaTrabajoActiva(false);
         if (vista === 'pendientes') renderPendientesAdmin(true);
+        actualizarKpisTecnicosAdmin();
         setTimeout(() => window.repairflowRevisarAjusteTablas && window.repairflowRevisarAjusteTablas(), 30);
     }
 
@@ -3213,6 +3293,7 @@
         document.getElementById('btnImprimirInventarioAdmin')?.addEventListener('click', imprimirInventarioAdmin);
         document.getElementById('btnVerStockBajoAdmin')?.addEventListener('click', abrirStockBajoAdmin);
         document.getElementById('btnImprimirStockBajoAdmin')?.addEventListener('click', imprimirStockBajoAdmin);
+        document.getElementById('btnExcelStockBajoAdmin')?.addEventListener('click', exportarStockBajoAdmin);
 
 
         // Clientes
