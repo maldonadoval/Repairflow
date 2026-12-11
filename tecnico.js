@@ -516,13 +516,10 @@ function editorHorarioTec(orden, conNota) {
         <span style="font-size:.7rem;color:#94a3b8;">a</span>
         <input type="time" class="select-status mono-time hor-fin" min="09:05" max="19:00" step="300" value="${escaparHTMLTec(fin)}" title="Hora de fin" style="padding:6px 4px;">
       </div>
-      <div class="rf-dur-fila"><span>Duración</span>${window.RFAgenda.chipsDuracion()}</div>
-      <div class="rf-huecos-fila"><span class="rf-fila-tit">Libre ese día</span><span class="hor-huecos"></span></div>
       <div class="rf-hor-aviso hor-aviso"></div>
       ${conNota ? `<label>Notas</label><input type="text" class="input-note hor-nota" value="${escaparHTMLTec(orden.notas_tecnicas || '')}" placeholder="Nota breve...">` : ''}
       <div class="tec-schedule-actions">
         <button class="btn-save" type="button" data-hor-accion="guardar"><i class="fa-solid fa-floppy-disk"></i> Guardar horario</button>
-        <button class="btn-cancel-schedule" type="button" data-hor-accion="cancelar">Cancelar</button>
         ${orden.hora_cita ? '<button class="btn-cancel-schedule" type="button" data-hor-accion="eliminar">Eliminar horario</button>' : ''}
       </div>
     </div>`;
@@ -563,7 +560,7 @@ function validarEditorHorarioTec(editor) {
   let msg = '', error = true;
   if (!fecha) msg = 'Elige la fecha.';
   else if (mi === null) msg = 'Escribe la hora de inicio.';
-  else if (mf === null) msg = 'Escribe la hora de fin o toca una duración.';
+  else if (mf === null) msg = 'Escribe la hora de fin.';
   else if (mi < A.INI || mf > A.FIN) msg = 'El horario del taller es de 9:00 a 19:00.';
   else if (mf <= mi) msg = 'La hora de fin debe ser después del inicio.';
   else {
@@ -691,24 +688,31 @@ function cancelarCambiosOrden(editor) {
   validarEditorHorarioTec(editor);
 }
 
+// Eliminar: el equipo deja de ser del técnico y pasa a "Por asignar" en recepción
 async function eliminarHorarioOrden(idOrden, folioOrden) {
-  if (!confirm(`¿Eliminar el horario asignado al folio #${folioOrden}? La orden y sus notas se conservarán.`)) return;
+  const orden = misOrdenesAgenda.find(o => String(o.id) === String(idOrden));
+  const texto = `<b>#${escaparHTMLTec(folioOrden)}${orden?.equipo ? ' · ' + escaparHTMLTec(orden.equipo) : ''}</b> ya no será tuyo: se quita de tus órdenes y se libera tu horario.<br><br>Recepción lo verá en <b>Por asignar</b> para dárselo a otra persona. La orden, sus notas e historial se conservan.`;
+  const seguro = window.rfTaller?.confirmar
+    ? await window.rfTaller.confirmar({ kicker: `#${folioOrden}`, titulo: '¿Seguro que quieres eliminarlo?', texto, boton: 'Sí, eliminar' })
+    : confirm(`¿Seguro? El folio #${folioOrden} ya no será tuyo y pasará a "Por asignar" en recepción.`);
+  if (!seguro) return;
   const { error } = await supabaseClient
     .from('ordenes')
-    .update({ fecha_cita: null, hora_cita: null, hora_fin: null })
+    .update({ tecnico: null, fecha_cita: null, hora_cita: null, hora_fin: null })
     .eq('id', idOrden);
   if (error) {
-    alert('No se pudo eliminar el horario: ' + error.message);
+    alert('No se pudo eliminar: ' + error.message);
     return;
   }
   const usuarioTecnico = localStorage.getItem('userName') || 'Técnico';
   await supabaseClient.from('historial_orden').insert([{
     folio: String(folioOrden),
     usuario: usuarioTecnico,
-    accion: 'Horario eliminado por técnico',
-    detalle: 'Se liberó el bloque del calendario. La orden y sus notas se conservaron.'
+    accion: 'Pendiente de asignar',
+    detalle: `${usuarioTecnico} dejó el equipo y liberó su horario. Pasa a "Por asignar" en recepción.`
   }]);
   await cargarMisOrdenes(usuarioTecnico, { forzar: true });
+  avisoTecnico('Equipo liberado', `#${folioOrden} ya no está en tus órdenes. Recepción lo asignará a otra persona.`);
 }
 
 function obtenerDiasSemanaLunesASabado(fechaReferencia) {

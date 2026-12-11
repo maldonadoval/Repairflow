@@ -1745,7 +1745,10 @@
         <button type="button" class="nav-tab-btn" data-tab="tab-caja" onclick="cambiarPestanaRecepcion('tab-caja')">
             <i class="fa-solid fa-chart-line"></i> Ventas
         </button>
-        <button type="button" class="nav-tab-btn nav-tab-config" id="btnSolicitudesTaller" title="Piezas que piden los técnicos">
+        <button type="button" class="nav-tab-btn nav-tab-config" id="btnPorAsignarRecep" title="Equipos sin ingeniero o técnico asignado">
+            <i class="fa-solid fa-user-clock"></i> Por asignar <span class="rft-cuenta" id="badgePorAsignarRecep" hidden>0</span>
+        </button>
+        <button type="button" class="nav-tab-btn" id="btnSolicitudesTaller" title="Piezas que piden los técnicos">
             <i class="fa-solid fa-screwdriver-wrench"></i> Solicitudes <span class="rft-cuenta" id="badgeSolicitudesTaller" hidden>0</span>
         </button>
     </nav>
@@ -2708,7 +2711,8 @@
     <script src="rf-taller.js?v=20261210347000"></script>
     <script src="rf-combo.js?v=20261210339000"></script>
 <script src="rf-fecha-pop.js?v=20261210339000"></script>
-<script src="recepcion.js?v=20261211010000"></script>
+<script src="rf-asignar-cita.js?v=20261210318000"></script>
+<script src="recepcion.js?v=20261211020000"></script>
     <script>
         function cambiarPestanaRecepcion(idPestana) {
             document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));

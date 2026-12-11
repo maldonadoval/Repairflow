@@ -3182,6 +3182,7 @@
         window.RFAgenda?.sincronizar('admin', async () => {
             if (document.querySelector('.modal-backdrop-custom[style*="flex"], .modal.show')) return; // no interrumpir una ventana abierta
             await Promise.all([cargarOrdenes(true), cargarRefacciones(true)]);
+            actualizarBadgePendientes(); // "Pendientes de asignar" (misma lista que "Por asignar" de recepción)
             document.querySelector('.nav-item.active[data-tab]')?.click();
         });
 

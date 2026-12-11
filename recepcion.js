@@ -257,7 +257,7 @@ async function cargarTecnicos() {
 
     const { data: usuarios, error } = await supabaseClient
         .from('usuarios')
-        .select('nombre, rol')
+        .select('*')
         .or('rol.ilike.%tecnico%,rol.ilike.%ingeniero%');
 
     if (error) {
@@ -265,7 +265,10 @@ async function cargarTecnicos() {
         return;
     }
 
-    listaTecnicosRecep = (usuarios || []).filter(u => u.nombre);
+    // Todos (para saber si el técnico de una orden fue eliminado o desactivado) y solo los activos (para asignar)
+    tecnicosTodosRecep = (usuarios || []).filter(u => u.nombre);
+    tecnicosCargadosRecep = true;
+    listaTecnicosRecep = tecnicosTodosRecep.filter(u => tecnicoActivoRecep(u));
 
     const selectTecnico = document.getElementById('tecnico-asignado');
     if (selectTecnico) {
@@ -963,8 +966,233 @@ async function actualizarFlujoTallerRecep() {
     }
 }
 
+// ---------- Por asignar: equipos activos sin ingeniero/técnico válido ----------
+// Misma regla que "Pendientes de asignar" del panel de administración:
+// sin técnico, con técnico eliminado o con técnico desactivado (y que no estén listos, entregados ni cancelados).
+let tecnicosTodosRecep = [];
+let tecnicosCargadosRecep = false;
+function tecnicoActivoRecep(u) {
+    // Igual que el panel de administración (dashboard-extra.js: tecnicoActivo)
+    const v = u?.activo;
+    if (v !== undefined && v !== null && v !== '') {
+        const txt = normalizarTexto(String(v));
+        return !(v === false || v === 0 || txt === '0' || txt === 'false' || txt === 'inactivo' || txt === 'no');
+    }
+    try {
+        const inactivos = new Set(JSON.parse(localStorage.getItem('repairflow_admin_tecnicos_inactivos') || '[]'));
+        return !inactivos.has(String(u.id != null ? u.id : (u.sku || u.nombre || u.correo || '')));
+    } catch (_) { return true; }
+}
+function motivoPorAsignarRecep(o) {
+    const est = normalizarTexto(o.estatus || 'recibido');
+    if (est.includes('entregado') || est.includes('cancelado') || est.includes('abandonado') || est.includes('resguardo')) return '';
+    if (esOrdenListaParaEntrega(o) || est.includes('listo')) return '';
+    const nombre = normalizarTexto(o.tecnico);
+    if (!nombre || nombre === 'sin asignar' || nombre === 'por asignar') return 'Sin ingeniero';
+    if (!tecnicosCargadosRecep) return '';
+    const tec = tecnicosTodosRecep.find(t => normalizarTexto(t.nombre) === nombre)
+        || tecnicosTodosRecep.find(t => { const c = normalizarTexto(t.nombre); return c && (nombre.includes(c) || c.includes(nombre)); });
+    if (!tec) return 'Ingeniero eliminado';
+    if (!tecnicoActivoRecep(tec)) return 'Ingeniero desactivado';
+    return '';
+}
+function ordenesPorAsignarRecep() {
+    return listaOrdenesRecep.filter(o => motivoPorAsignarRecep(o))
+        .sort((a, b) => String(fechaRegistroISO(a) || '').localeCompare(String(fechaRegistroISO(b) || '')));
+}
+
+function actualizarBadgePorAsignarRecep() {
+    const badge = document.getElementById('badgePorAsignarRecep');
+    if (!badge) return;
+    const n = ordenesPorAsignarRecep().length;
+    badge.textContent = n;
+    badge.hidden = n === 0;
+    if (document.getElementById('modalPorAsignarRecep')?.style.display === 'flex') pintarPorAsignarRecep();
+}
+
+function asegurarModalPorAsignarRecep() {
+    let modal = document.getElementById('modalPorAsignarRecep');
+    if (modal) return modal;
+    document.body.insertAdjacentHTML('beforeend', `
+    <div id="modalPorAsignarRecep" class="modal-backdrop-custom">
+        <div class="modal-abono-box" style="max-width:640px;width:94vw;">
+            <div class="modal-abono-header">
+                <div>
+                    <div style="font-size:.7rem;opacity:.85;text-transform:uppercase;letter-spacing:.05em;">Taller</div>
+                    <div style="font-size:1.02rem;font-weight:800;">Equipos por asignar</div>
+                </div>
+                <button type="button" class="modal-abono-close" data-pa-cerrar aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-abono-body">
+                <p style="font-size:.74rem;color:#64748b;margin:0 0 10px;">Equipos sin ingeniero o técnico (sin asignar, que un ingeniero dejó, o con ingeniero eliminado o desactivado). Es la misma lista de «Pendientes de asignar» del panel de administración.</p>
+                <div class="rf-pa-filtro" style="margin:0 0 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;">
+                    <input type="text" id="buscadorPorAsignarRecep" class="form-control-custom" placeholder="Folio, cliente o equipo" autocomplete="off" aria-label="Buscar por folio, cliente o equipo">
+                    <button type="button" class="btn-custom-secondary rf-btn-limpiar" id="btnLimpiarPorAsignarRecep" title="Limpiar filtros" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
+                </div>
+                <div id="listaPorAsignarRecep" style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-x:hidden;max-height:min(52vh,420px);overflow:auto;"></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #f1f5f9;">
+                    <small style="font-size:.72rem;color:#64748b;"><i class="fa-solid fa-circle-info" style="color:#2563eb;"></i> Reporte según: <b id="leyendaPorAsignarRecep" style="color:#1e3a8a;">sin filtros</b></small>
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" class="btn-custom-secondary" id="btnExcelPorAsignarRecep" style="display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button type="button" class="btn-custom-primary" id="btnPdfPorAsignarRecep" style="display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>`);
+    modal = document.getElementById('modalPorAsignarRecep');
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.closest('[data-pa-cerrar]')) { modal.style.display = 'none'; return; }
+        const b = e.target.closest('[data-pa-asignar]');
+        if (b) asignarPorAsignarRecep(b.dataset.paAsignar);
+    });
+    // Folio, cliente o equipo: escribir o elegir de la lista (cliente, equipo abajo y folio chico a la derecha)
+    const buscador = document.getElementById('buscadorPorAsignarRecep');
+    buscador.addEventListener('input', pintarPorAsignarRecep);
+    document.getElementById('btnLimpiarPorAsignarRecep').addEventListener('click', () => {
+        buscador.value = '';
+        buscador.rfComboSync?.();
+        pintarPorAsignarRecep();
+    });
+    // Reporte con lo que se ve en la lista (PDF pasa por la vista previa)
+    document.getElementById('btnExcelPorAsignarRecep').addEventListener('click', () => generarReporteRecepcion('excel', specPorAsignarRecep(), 'equipo(s)'));
+    document.getElementById('btnPdfPorAsignarRecep').addEventListener('click', () => generarReporteRecepcion('pdf', specPorAsignarRecep()));
+    window.RFCombo?.attach(buscador, () => ordenesPorAsignarRecep().map(o => {
+        const cliente = String(o.cliente_nombre || '').trim() || 'Cliente';
+        const equipo = String(o.equipo || '').trim();
+        return { valor: [cliente, equipo, `#${o.folio}`].filter(Boolean).join(' · '), texto: cliente, detalle: equipo || 'Sin equipo', extra: `#${o.folio}` };
+    }), { detalleAbajo: true });
+    return modal;
+}
+
+// Lo escrito o elegido: cada parte ("Cliente · Equipo · #folio") debe coincidir con folio, cliente o equipo
+function porAsignarFiltradasRecep() {
+    const partes = normalizarTexto(document.getElementById('buscadorPorAsignarRecep')?.value || '')
+        .split('·').map(p => p.trim().replace(/^#/, '')).filter(Boolean);
+    const lista = ordenesPorAsignarRecep();
+    if (!partes.length) return lista;
+    return lista.filter(o => {
+        const texto = normalizarTexto([o.folio, o.cliente_nombre, o.equipo, o.tipo_dispositivo].join(' '));
+        return partes.every(p => texto.includes(p));
+    });
+}
+
+// "Asignar": la misma ventana "Asignar cita" de recepción y del panel de administración
+async function asignarPorAsignarRecep(idOrden) {
+    const modalLista = document.getElementById('modalPorAsignarRecep');
+    await asegurarOrdenes(true);
+    const orden = listaOrdenesRecep.find(o => String(o.id) === String(idOrden));
+    if (!orden) return;
+    if (!window.rfAsignarCita) { abrirReprogramarRecep(idOrden); return; }
+    const A = window.RFAgenda;
+    const ini = orden.hora_cita ? A.aMin(orden.hora_cita) : null;
+    const fin = orden.hora_fin ? A.aMin(orden.hora_fin) : null;
+    const motivo = motivoPorAsignarRecep(orden);
+    if (modalLista) modalLista.style.display = 'none';
+    const r = await window.rfAsignarCita.abrir({
+        ordenes: listaOrdenesRecep,
+        tecnicos: listaTecnicosRecep,
+        fecha: orden.fecha_cita ? String(orden.fecha_cita).slice(0, 10) : '',
+        excluirFolio: orden.folio,
+        duracion: ini != null && fin != null ? fin - ini : 0,
+        titulo: `Asignar · #${orden.folio}`,
+        subtitulo: `${orden.equipo || 'Equipo'}${orden.cliente_nombre ? ' · ' + orden.cliente_nombre : ''} · ${motivo}${orden.tecnico && !/^sin/i.test(motivo) ? ' (' + orden.tecnico + ')' : ''}`,
+        textoBoton: 'Asignar'
+    });
+    if (r) {
+        const cambios = { tecnico: r.tecnico, fecha_cita: r.fecha, hora_cita: r.inicio, hora_fin: r.fin };
+        const { error } = await supabaseClient.from('ordenes').update(cambios).eq('id', orden.id);
+        if (error) {
+            mostrarToastRecepcion('No se pudo asignar', error.message || 'Intenta de nuevo.');
+        } else {
+            await supabaseClient.from('historial_orden').insert([{
+                folio: String(orden.folio),
+                usuario: localStorage.getItem('userName') || 'Recepción',
+                accion: 'Técnico asignado',
+                detalle: `${orden.tecnico && !/^sin/i.test(motivo) ? 'Antes: ' + orden.tecnico + ' (' + motivo.toLowerCase() + ') · ' : ''}${r.tecnico} · cita ${r.fecha} ${r.inicio}–${r.fin}`
+            }]);
+            await asegurarOrdenes(true);
+            renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
+            mostrarToastRecepcion('Equipo asignado', `#${orden.folio} quedó con ${r.tecnico} el ${r.fecha} de ${r.inicio} a ${r.fin}. Ya aparece en su portal.`);
+        }
+    }
+    // Regresa a la lista (si quedan pendientes)
+    actualizarBadgePorAsignarRecep();
+    if (modalLista && ordenesPorAsignarRecep().length) { pintarPorAsignarRecep(); modalLista.style.display = 'flex'; }
+}
+
+function specPorAsignarRecep() {
+    const lista = porAsignarFiltradasRecep();
+    const busqueda = (document.getElementById('buscadorPorAsignarRecep')?.value || '').trim();
+    const cuenta = m => lista.filter(o => motivoPorAsignarRecep(o) === m).length;
+    const filas = lista.map(o => {
+        const motivo = motivoPorAsignarRecep(o);
+        return [fechaRegistroISO(o), `#${o.folio || ''}`, o.cliente_nombre || 'Cliente', o.cliente_telefono || '',
+            [o.tipo_dispositivo, o.equipo].filter(Boolean).join(' · '), o.falla || '', o.estatus || 'Recibido', motivo,
+            /^sin/i.test(motivo) ? '' : (o.tecnico || ''), obtenerMontosOrden(o).total];
+    });
+    return {
+        titulo: 'Reporte de equipos por asignar',
+        descripcion: 'Equipos activos sin ingeniero o técnico (sin asignar, que un ingeniero dejó, o con ingeniero eliminado o desactivado) según la búsqueda de la ventana Por asignar.',
+        archivo: 'RepairFlow_Por_Asignar',
+        filtros: [['Folio, cliente o equipo', busqueda || 'Todos']],
+        resumen: [
+            { etiqueta: 'Equipos', valor: filas.length, tipo: 'numero' },
+            { etiqueta: 'Sin ingeniero', valor: cuenta('Sin ingeniero'), tipo: 'numero' },
+            { etiqueta: 'Ingeniero eliminado', valor: cuenta('Ingeniero eliminado'), tipo: 'numero' },
+            { etiqueta: 'Ingeniero desactivado', valor: cuenta('Ingeniero desactivado'), tipo: 'numero' }
+        ],
+        columnas: [
+            { titulo: 'Ingreso', tipo: 'fecha', ancho: 12 },
+            { titulo: 'Folio', tipo: 'texto', ancho: 11 },
+            { titulo: 'Cliente', tipo: 'texto', ancho: 24 },
+            { titulo: 'Teléfono', tipo: 'texto', ancho: 14, pdf: false },
+            { titulo: 'Equipo', tipo: 'texto', ancho: 24 },
+            { titulo: 'Falla', tipo: 'texto', ancho: 32, pdf: false },
+            { titulo: 'Estatus', tipo: 'texto', ancho: 15 },
+            { titulo: 'Motivo', tipo: 'texto', ancho: 20 },
+            { titulo: 'Ingeniero anterior', tipo: 'texto', ancho: 20 },
+            { titulo: 'Total', tipo: 'moneda', ancho: 13, total: true }
+        ],
+        filas,
+        agruparPor: 7
+    };
+}
+
+function pintarPorAsignarRecep() {
+    const cont = document.getElementById('listaPorAsignarRecep');
+    if (!cont) return;
+    const lista = porAsignarFiltradasRecep();
+    const leyenda = document.getElementById('leyendaPorAsignarRecep');
+    const busqueda = (document.getElementById('buscadorPorAsignarRecep')?.value || '').trim();
+    if (leyenda) leyenda.textContent = `${busqueda ? `"${busqueda}"` : 'Todos'} · ${lista.length} equipo${lista.length === 1 ? '' : 's'}`;
+    ['btnExcelPorAsignarRecep', 'btnPdfPorAsignarRecep'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = !lista.length; });
+    cont.innerHTML = lista.length ? lista.map(o => `
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+            <div style="flex:1;min-width:0;">
+                <div style="font-weight:700;color:#0f172a;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${escaparHTML(o.folio)} · ${escaparHTML(o.equipo || 'Equipo')}</div>
+                <div style="font-size:.72rem;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b style="color:#b45309;">${escaparHTML(motivoPorAsignarRecep(o))}${o.tecnico && !/^sin|^por/i.test(motivoPorAsignarRecep(o)) ? ` (${escaparHTML(o.tecnico)})` : ''}</b> · ${escaparHTML(o.cliente_nombre || 'Cliente')} · ${escaparHTML(o.estatus || 'Recibido')} · Ingresó ${escaparHTML(fechaRegistroISO(o) || '—')}${o.falla ? ' · ' + escaparHTML(o.falla) : ''}</div>
+            </div>
+            <button type="button" class="btn-custom-primary" data-pa-asignar="${escaparHTML(o.id)}" style="padding:6px 12px;white-space:nowrap;"><i class="fa-solid fa-user-plus"></i> Asignar</button>
+        </div>`).join('')
+        : `<div style="text-align:center;color:#94a3b8;padding:22px;font-size:.82rem;">${ordenesPorAsignarRecep().length ? 'Ningún equipo coincide con la búsqueda.' : 'No hay equipos por asignar.'}</div>`;
+}
+
+async function abrirPorAsignarRecep() {
+    const modal = asegurarModalPorAsignarRecep();
+    pintarPorAsignarRecep();
+    modal.style.display = 'flex';
+    await asegurarOrdenes(true);
+    actualizarBadgePorAsignarRecep();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('btnPorAsignarRecep')?.addEventListener('click', abrirPorAsignarRecep);
+});
+
 function renderizarTodo() {
     actualizarFlujoTallerRecep();
+    actualizarBadgePorAsignarRecep();
     const fecha = document.getElementById('calendarioFechaFiltro')?.value || formatearFechaLocalISORecep(new Date());
     renderizarAgendaTecnicos(fecha);
     renderizarControlSaldos();
@@ -3317,16 +3545,21 @@ function abrirReprogramarRecep(idOrden) {
     if (!orden) return;
     citaReprogramarRecep = orden;
     const modal = asegurarModalReprogramarRecep();
+    const sinTecnico = !orden.tecnico || Boolean(motivoPorAsignarRecep(orden));
     const ini = String(orden.hora_cita || '').slice(0, 5);
     const fin = String(orden.hora_fin || (ini ? sumarMinutosRecep(ini, 60) : '')).slice(0, 5);
+    modal.querySelector('.modal-abono-header > div > div').textContent = sinTecnico ? 'Asignar equipo' : 'Mover cita';
     document.getElementById('reprogTitulo').textContent = `#${orden.folio} · ${orden.equipo || 'Equipo'}`;
-    document.getElementById('reprogActual').textContent = `Ahora: ${orden.tecnico || 'Sin técnico'} · ${fechaOrdenISO(orden)} · ${ini}–${fin}. Cualquier cambio se refleja en el calendario del ingeniero.`;
+    document.getElementById('reprogActual').textContent = sinTecnico
+        ? 'Sin ingeniero asignado. Elige quién lo atenderá, el día y el horario; aparecerá en su portal.'
+        : `Ahora: ${orden.tecnico} · ${fechaOrdenISO(orden)} · ${ini}–${fin}. Cualquier cambio se refleja en el calendario del ingeniero.`;
     const select = document.getElementById('reprogTecnico');
     const nombres = listaTecnicosRecep.map(t => t.nombre).filter(Boolean);
-    if (orden.tecnico && !nombres.includes(orden.tecnico)) nombres.unshift(orden.tecnico);
-    select.innerHTML = nombres.map(n => `<option value="${escaparHTML(n)}">${escaparHTML(n)}</option>`).join('');
-    select.value = orden.tecnico || nombres[0] || '';
-    document.getElementById('reprogFecha').value = fechaOrdenISO(orden);
+    if (!sinTecnico && !nombres.includes(orden.tecnico)) nombres.unshift(orden.tecnico);
+    select.innerHTML = (sinTecnico ? '<option value="">Elige ingeniero / técnico</option>' : '')
+        + nombres.map(n => `<option value="${escaparHTML(n)}">${escaparHTML(n)}</option>`).join('');
+    select.value = sinTecnico ? '' : orden.tecnico;
+    document.getElementById('reprogFecha').value = orden.fecha_cita || formatearFechaLocalISORecep(new Date());
     document.getElementById('reprogInicio').value = ini;
     document.getElementById('reprogFin').value = fin;
     validarReprogramarRecep();
@@ -3387,17 +3620,19 @@ async function guardarReprogramarRecep() {
         boton.disabled = false;
         return;
     }
+    const eraSinTecnico = !orden.tecnico || Boolean(motivoPorAsignarRecep(orden));
     const antes = `${orden.tecnico || 'Sin técnico'} ${fechaOrdenISO(orden)} ${String(orden.hora_cita || '').slice(0, 5)}–${String(orden.hora_fin || (orden.hora_cita ? sumarMinutosRecep(orden.hora_cita, 60) : '')).slice(0, 5)}`;
     await supabaseClient.from('historial_orden').insert([{
         folio: String(orden.folio),
         usuario: localStorage.getItem('userName') || 'Recepción',
-        accion: 'Horario reprogramado por recepción',
-        detalle: `Antes: ${antes} • Ahora: ${tecnico} ${fecha} ${ini}–${fin}`
+        accion: eraSinTecnico ? 'Técnico asignado' : 'Horario reprogramado por recepción',
+        detalle: eraSinTecnico ? `${tecnico} · cita ${fecha} ${ini}–${fin}` : `Antes: ${antes} • Ahora: ${tecnico} ${fecha} ${ini}–${fin}`
     }]);
     cerrarReprogramarRecep();
     await asegurarOrdenes(true);
     renderizarAgendaTecnicos(document.getElementById('calendarioFechaFiltro')?.value);
-    mostrarToastRecepcion('Cita movida', `#${orden.folio} · ${tecnico} · ${fecha} de ${ini} a ${fin}. Ya aparece en el calendario del ingeniero.`);
+    actualizarBadgePorAsignarRecep();
+    mostrarToastRecepcion(eraSinTecnico ? 'Equipo asignado' : 'Cita movida', `#${orden.folio} · ${tecnico} · ${fecha} de ${ini} a ${fin}. Ya aparece en el portal del ingeniero.`);
 }
 
 document.addEventListener('click', (e) => {
@@ -3414,7 +3649,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const antes = new Map(listaOrdenesRecep.map(o => [String(o.id), huella(o)]));
         const esperaba = new Set(listaOrdenesRecep.filter(o => normalizarTexto(o.estatus) === 'esperando pieza').map(o => String(o.id)));
         const habiaOrdenes = listaOrdenesRecep.length > 0;
+        const tecnicoAntes = new Map(listaOrdenesRecep.map(o => [String(o.id), o.tecnico]));
+        const porAsignarAntes = new Set(ordenesPorAsignarRecep().map(o => String(o.id)));
         await asegurarOrdenes(true);
+        // Aviso cuando un ingeniero deja un equipo (entra nuevo a "Por asignar")
+        const liberadas = habiaOrdenes ? ordenesPorAsignarRecep().filter(o => !porAsignarAntes.has(String(o.id)) && tecnicoAntes.get(String(o.id))) : [];
+        if (liberadas.length) {
+            const o = liberadas[0];
+            mostrarToastRecepcion('Equipo por asignar',
+                `${tecnicoAntes.get(String(o.id))} dejó #${o.folio}${o.equipo ? ' · ' + o.equipo : ''}${liberadas.length > 1 ? ` (+${liberadas.length - 1} más)` : ''}. Asígnalo en "Por asignar".`);
+        }
         // Aviso cuando un ingeniero pide una pieza nueva
         const nuevas = habiaOrdenes ? listaOrdenesRecep.filter(o => normalizarTexto(o.estatus) === 'esperando pieza' && !esperaba.has(String(o.id))) : [];
         if (nuevas.length) {
