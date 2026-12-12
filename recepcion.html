@@ -1704,6 +1704,39 @@
     .recep-form-compacto textarea.form-control-custom { min-height: 40px; height: 40px; }
     .recep-form-compacto .section-title { margin: 4px 0 2px; }
     body:has(#tab-recepcion.active) footer { padding-top: 4px !important; padding-bottom: 4px !important; }
+}
+/* ===== Recepción de equipo a pantalla completa en cualquier laptop: sin hueco abajo y sin scroll =====
+   El formulario ocupa todo el alto; la fila de "Falla reportada / Observaciones" crece o se encoge. */
+@media (min-width: 1000px) and (min-height: 560px) {
+    body:has(#tab-recepcion.active) { height: 100vh; min-height: 0; overflow: hidden; }
+    body:has(#tab-recepcion.active) .content-area { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    #tab-recepcion.active { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    #tab-recepcion > .rf-welcome-bar { flex: none; }
+    #tab-recepcion > .card-custom { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0 !important; }
+    #tab-recepcion > .card-custom > .card-header-custom { flex: none; }
+    #tab-recepcion .recep-form-compacto { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    #tab-recepcion .recep-form-compacto > * { flex: none; }
+    #tab-recepcion .recep-form-compacto > .recep-fila-textos { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    #tab-recepcion .recep-fila-textos > .form-group-custom { display: flex; flex-direction: column; min-height: 0; }
+    #tab-recepcion .recep-fila-textos textarea.form-control-custom { flex: 1 1 auto; height: auto !important; min-height: 32px !important; max-height: none; resize: none; }
+}
+/* Laptops altas (1080 px o más de alto útil): campos y espacios un poco más amplios */
+@media (min-width: 1000px) and (min-height: 820px) {
+    #tab-recepcion > .card-custom { padding: 22px 26px !important; }
+    #tab-recepcion .card-header-custom { margin-bottom: 14px !important; }
+    .recep-form-compacto .recep-fila { gap: 10px 18px; }
+    .recep-form-compacto .form-group-custom { margin-bottom: 10px; }
+    .recep-form-compacto .section-title { margin: 14px 0 8px; }
+    .recep-form-compacto .form-control-custom { padding-top: 10px !important; padding-bottom: 10px !important; }
+    .recep-fila-final { margin-top: 10px; padding-top: 14px; }
+}
+/* Laptops angostas o con zoom: el menú de pestañas cabe completo sin barra de desplazamiento */
+@media (min-width: 1000px) and (max-width: 1239.98px) {
+    .topnav { padding: 0 10px !important; }
+    .topnav .nav-tab-btn { padding-left: 8px !important; padding-right: 8px !important; }
+}
+@media (min-width: 1000px) and (max-width: 1139.98px) {
+    .topnav .nav-tab-btn > i { display: none !important; }
 }</style>
 <link rel="stylesheet" href="rf-topbar.css?v=20261210010445">
 </head>
@@ -1818,7 +1851,7 @@
                     </div>
 
                     <div class="section-title"><i class="fa-solid fa-clipboard-list"></i> Servicio y cobro</div>
-                    <div class="recep-fila">
+                    <div class="recep-fila recep-fila-textos">
                         <div class="form-group-custom recep-span-2">
                             <label for="falla-reportada">Falla reportada *</label>
                             <textarea id="falla-reportada" class="form-control-custom" rows="2" placeholder="Descripción de la falla..." required></textarea>
